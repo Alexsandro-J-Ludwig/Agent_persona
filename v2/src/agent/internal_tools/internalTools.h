@@ -106,8 +106,9 @@ private:
     ToolResult forgetFact(const std::string &arguments);
     ToolResult searchFacts(const std::string &arguments);
     ToolResult listFacts(const std::string &arguments);
+    ToolResult editSection(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 23> TOOLS =
+    inline static const std::array<ToolInfo, 24> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -130,7 +131,8 @@ private:
           {"rememberFact", ToolCaller::Model, &InternalTools::rememberFact},
           {"forgetFact", ToolCaller::Model, &InternalTools::forgetFact},
           {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
-          {"listFacts", ToolCaller::Model, &InternalTools::listFacts}}};
+          {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
+          {"editSection", ToolCaller::Model, &InternalTools::editSection}}};
 };
 
 #endif

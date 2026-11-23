@@ -645,7 +645,6 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
             label = it->label;
         }
 
-        // O relatório possui painel próprio.
         if (role == "Research")
             return;
 
@@ -668,9 +667,7 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
                     return e;
                 });
 
-            messageList->Add(
-                Collapsible(label, body));
-
+            messageList->Add(Collapsible(label, body));
             return;
         }
 

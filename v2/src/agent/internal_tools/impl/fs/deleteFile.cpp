@@ -15,6 +15,7 @@ ToolResult InternalTools::deleteFile(const std::string &arguments)
         const auto args = json::parse(arguments);
         const std::string fileName =
             args.at("path").get<std::string>();
+        const bool recursive = args.contains("recursive") && args["recursive"].get<bool>();
 
         if (fileName.empty())
             return {false, "", "O caminho não pode ser vazio"};

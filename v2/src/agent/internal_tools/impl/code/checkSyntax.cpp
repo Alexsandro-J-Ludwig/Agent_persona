@@ -186,21 +186,14 @@ namespace
     // Python: análise sintática e semântica de tipos.
     static ProcessResult analyzePython(const fs::path &file)
     {
-        const std::string pyright = findExecutable({"pyright"});
+        const std::string python = findExecutable({"python3", "python"});
 
-        if (pyright.empty())
-        {
-            return {
-                -1, "",
-                "Analisador Pyright não encontrado. "
-                "Instale o Pyright para analisar Python.",
-                false};
-        }
+        if (python.empty())
+            return {-1, "", "Interpretador Python 3 não encontrado.", false};
 
         return runProcess(
-            pyright,
-            {"--outputjson",
-             fs::absolute(file).string()});
+            python,
+            {"-m", "py_compile", fs::absolute(file).string()});
     }
 
     // Java
@@ -429,128 +422,94 @@ if rows:
     }
 } // namespace
 
-ToolResult InternalTools::checkSyntax(
-    const std::string &arguments)
+ToolResult InternalTools::checkSyntax(const std::string &arguments)
 {
+    namespace fs = std::filesystem;
+
     try
     {
         const auto args = json::parse(arguments);
 
-        const fs::path file =
-            args.at("path_code").get<std::string>();
+        if (!args.is_object() || !args.contains("filePath") || !args["filePath"].is_string())
+            return {false, "", "Argumentos inválidos. Informe filePath como string."};
 
-        if (!fs::exists(file) || !fs::is_regular_file(file))
-        {
-            return {
-                false,
-                "",
-                "Arquivo inexistente ou inválido."};
-        }
+        const fs::path relativePath(args["filePath"].get<std::string>());
+
+        if (relativePath.empty() || relativePath.is_absolute() ||
+            relativePath.has_root_name() || relativePath.has_root_directory())
+            return {false, "", "Informe um caminho relativo à workspace."};
+
+        const fs::path workspace = Definitions::ensure_dev_workspace();
+        const fs::path file = fs::weakly_canonical(workspace / relativePath);
+        const fs::path rel = file.lexically_relative(workspace);
+
+        if (rel.empty() || *rel.begin() == "..")
+            return {false, "", "O arquivo está fora da workspace."};
+
+        if (!fs::is_regular_file(file))
+            return {false, "", "Arquivo inexistente ou não é um arquivo regular: " + rel.string()};
 
         const std::string extension = normalizeExtension(file);
 
         if (!Definitions::allowedExt.contains(extension))
-        {
-            return {
-                false,
-                "",
-                "Extensão não permitida: " + extension};
-        }
+            return {false, "", "Extensão não permitida: " + extension};
 
         ProcessResult result;
 
-        if (extension == ".c" ||
-            extension == ".cpp" ||
-            extension == ".h" ||
-            extension == ".hpp")
-        {
+        if (extension == ".c" || extension == ".cpp" || extension == ".h" || extension == ".hpp")
             result = analyzeCpp(file);
-        }
         else if (extension == ".py")
-        {
             result = analyzePython(file);
-        }
-        else if (extension == ".java")
-        {
-            result = analyzeJava(file);
-        }
         else if (extension == ".rs")
-        {
             result = analyzeRust(file);
-        }
+        else if (extension == ".java")
+            result = analyzeJava(file);
         else if (extension == ".cs")
-        {
             result = analyzeCSharp(file);
-        }
         else if (extension == ".json")
-        {
             result = analyzeJson(file);
-        }
         else if (extension == ".xml")
-        {
             result = analyzeXml(file);
-        }
         else if (extension == ".yaml" || extension == ".yml")
-        {
             result = analyzeYaml(file);
-        }
         else if (extension == ".toml")
-        {
             result = analyzeToml(file);
-        }
         else if (extension == ".ini")
-        {
             result = analyzeIni(file);
-        }
         else if (extension == ".csv")
-        {
             result = analyzeCsv(file);
-        }
         else if (extension == ".md")
-        {
             result = analyzeMarkdown(file);
-        }
         else
-        {
-            return {
-                false,
-                "",
-                "Não existe analisador semântico implementado "
-                "para a extensão: " +
-                    extension};
-        }
+            return {false, "", "Sem verificador de sintaxe para a extensão: " + extension};
 
-        if (!result.executed)
-        {
-            return {
-                false,
-                result.output,
-                result.error};
-        }
+        // Mapeamento do resultado.
+        const char *status =
+            !result.executed       ? "tool_unavailable"
+            : result.exitCode != 0 ? "syntax_error"
+                                   : "success";
 
-        if (result.exitCode != 0)
-        {
-            return {
-                false,
-                result.output,
-                result.error.empty()
-                    ? "O analisador encontrou erros."
-                    : result.error};
-        }
+        const bool success = std::string_view(status) == "success";
 
-        return {
-            true,
-            result.output.empty()
-                ? "Análise concluída com sucesso. "
-                  "Código validado pelo analisador."
-                : result.output,
-            ""};
+        json report = {
+            {"status", status},
+            {"exitCode", result.exitCode},
+            {"stdout", result.output},
+            {"stderr", result.error},
+            {"truncated", false}};
+
+        return {success, report.dump(2), success ? "" : std::string("status: ") + status};
+    }
+    catch (const json::exception &e)
+    {
+        return {false, "", std::string("JSON inválido: ") + e.what()};
+    }
+    catch (const fs::filesystem_error &e)
+    {
+        return {false, "", std::string("Erro de filesystem: ") + e.what()};
     }
     catch (const std::exception &e)
     {
-        return {
-            false,
-            "",
-            std::string("Erro ao verificar sintaxe: ") + e.what()};
+        return {false, "", std::string("Erro ao verificar sintaxe: ") + e.what()};
     }
 }

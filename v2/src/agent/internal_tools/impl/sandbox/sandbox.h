@@ -27,15 +27,14 @@ namespace Sandbox
     struct Result
     {
         bool success = false;
-        int exitCode = -1;
-
-        std::string output;
-        std::string error;
-
+        bool compileFailed = false; // true só se a fase de compilação falhou
         bool timedOut = false;
         bool outputTruncated = false;
+        int exitCode = -1;
+        std::string output;        // stdout do programa
+        std::string programStderr; // stderr do programa (ou do compilador)
+        std::string platformError; // falhas da plataforma (sandbox, spawn, etc.)
     };
-
     // Executa um arquivo dentro de uma sandbox isolada.
     // A implementação concreta é selecionada conforme o sistema operacional.
     Result run(const Config &config);

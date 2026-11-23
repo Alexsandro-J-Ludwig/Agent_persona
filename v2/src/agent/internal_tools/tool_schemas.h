@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "src/agent/internal_tools/definitions.h"
+
 namespace ToolSchemas
 {
     using json = nlohmann::json;
@@ -157,23 +159,19 @@ namespace ToolSchemas
         return makeTool(
             "writeFile",
             "Creates a new Markdown file inside the workspace. "
-            "USE THIS TOOL whenever you need to save generated code or text, "
-            "documentation, notes, plans, codes, reports or other Markdown content. "
-            "The file is created directly inside the workspace or in a "
-            "relative subdirectory. "
+            "Use this tool whenever you need to save generated code, documentation, notes, plans or reports. "
+            "The file is created directly inside the workspace or in a relative subdirectory. "
             "The parent directory must exist; use makeDir first when necessary. "
-            "The file must not already exist. This tool never overwrites "
-            "existing files. "
+            "The file must not already exist. This tool never overwrites existing files. "
             "Provide the complete file content in the content argument. "
-            "Do not include the .md extension in fileName. "
             "Maximum content size: 200000 bytes. "
-            "Args: fileName (string), extension (string), content (string).",
+            "Args: fileName, extension, content.",
             json::object({{"fileName", prop("string",
                                             "Relative file path WITHOUT extension, e.g. 'docs/installation'.")},
                           {"extension", prop("string",
-                                             "File extension. Code or document, not support XLMS or XLS.")},
+                                             "File extension. Use 'md'. Other extensions are not supported.")},
                           {"content", prop("string",
-                                           "Complete code or document content to write into the file. Maximum 200000 bytes.")}}),
+                                           "Complete content to write into the file. Maximum 200000 bytes.")}}),
             json::array({"fileName", "extension", "content"}));
     }
 
@@ -181,12 +179,21 @@ namespace ToolSchemas
     {
         return makeTool(
             "checkSyntax",
-            "Checks the syntax of a source file inside the workspace WITHOUT running it, "
-            "using the real compiler/interpreter. Supported: .py, .c, .cpp, .rs. "
-            "Returns the compiler diagnostics. ALWAYS use this after writing code with "
-            "writeFile and fix every reported error before telling the user the code is ready. "
-            "Args: filePath (string, required).",
-            json::object({{"filePath", prop("string", "Source file path, relative to the workspace.")}}),
+            "Checks the syntax of one file inside the workspace without running it. "
+            "Supported: .c (clang -std=c17), .cpp/.h/.hpp (clang++ -std=c++20), "
+            ".py (python3 -m py_compile), .rs (rustc, type and syntax check), "
+            ".java (javac), .cs (csc or mcs), .json, .xml, .yaml/.yml, .toml, .ini, .csv, .md. "
+            "Does not run the program and does not detect linker or runtime errors. "
+            "The output is a JSON string with: "
+            "status (success | syntax_error | tool_unavailable), exitCode, stdout, stderr, truncated. "
+            "Actions by status: "
+            "success: continue, and use runCode if the file is a program. "
+            "syntax_error: read stderr, fix the file with editFile or editSection, and check again. "
+            "tool_unavailable: the checker is not installed; do not change the file because of it, and tell the user. "
+            "Always call checkSyntax after writing code and fix every syntax_error before runCode.",
+            json::object({{"filePath", prop("string",
+                                            "Path relative to the workspace root, e.g. 'src/main.cpp'. "
+                                            "Absolute paths and paths outside the workspace are forbidden.")}}),
             json::array({"filePath"}));
     }
 
@@ -194,42 +201,32 @@ namespace ToolSchemas
     {
         return makeTool(
             "runCode",
-            "Executes a source file inside an isolated sandbox with no network access. "
-            "The source file must be inside the workspace. The sandbox uses a temporary "
-            "working directory and enforces execution time, memory, process count and "
-            "output limits. Compiles the source before execution when necessary. "
-            "Supported extensions: .py, .c, .cpp and .rs. "
-            "The program cannot read from stdin. "
-            "ALWAYS use checkSyntax before running the program. "
-            "If compilation or execution fails, inspect the returned diagnostics, "
-            "correct the source code and try again. "
-            "Never claim execution succeeded unless the tool reports success. "
-            "Args: filePath (required), timeout (1-30 seconds, default 10), "
-            "memoryLimitMB (16-4096, default 512), "
-            "maxProcesses (1-64, default 16), "
-            "maxOutputBytes (1024-1048576, default 65536).",
-
-            json::object({{"filePath", prop(
-                                           "string",
-                                           "Source file path relative to the workspace root. "
-                                           "Absolute paths and paths outside the workspace are forbidden.")},
-                          {"timeout", prop(
-                                          "integer",
-                                          "Maximum total execution time in seconds, including compilation. "
-                                          "Minimum 1, maximum 30. Default 10.")},
-                          {"memoryLimitMB", prop(
-                                                "integer",
-                                                "Maximum memory limit in megabytes. Minimum 16, maximum 4096. "
-                                                "Default 512.")},
-                          {"maxProcesses", prop(
-                                               "integer",
-                                               "Maximum number of processes allowed inside the sandbox. "
-                                               "Minimum 1, maximum 64. Default 16.")},
-                          {"maxOutputBytes", prop(
-                                                 "integer",
-                                                 "Maximum combined stdout and stderr output in bytes. "
-                                                 "Minimum 1024, maximum 1048576. Default 65536.")}}),
-
+            "Compiles (when needed) and runs one source file in an isolated sandbox without network access. "
+            "Supported: .py (python3), .c (gcc), .cpp (g++ -std=c++20), .rs (rustc). "
+            "The file must be self-contained, with its own entry point. "
+            "The program receives no stdin: hardcode test values in the code. "
+            "Run checkSyntax first. "
+            "The output is a JSON string with: "
+            "status (success | compile_error | runtime_error | timeout | limit_exceeded), "
+            "exitCode, timeoutSeconds, stdout, stderr, truncated. "
+            "Actions by status: "
+            "success: compare stdout with the expected result. "
+            "compile_error: read stderr, fix the file with editFile or editSection, and run again. "
+            "runtime_error: read stderr and exitCode, fix the logic, and run again. "
+            "timeout: review loops; raise timeout up to 30 only if justified. "
+            "limit_exceeded: reduce the output or raise maxOutputBytes. "
+            "Never report that the program worked unless status is success.",
+            json::object({{"filePath", prop("string",
+                                            "Source file path relative to the workspace root, e.g. 'src/main.cpp'. "
+                                            "Absolute paths and paths outside the workspace are forbidden.")},
+                          {"timeout", prop("integer",
+                                           "Total execution time in seconds, including compilation. Minimum 1, maximum 30. Default 10.")},
+                          {"memoryLimitMB", prop("integer",
+                                                 "Memory limit in MB. Minimum 16, maximum 4096. Default 512.")},
+                          {"maxProcesses", prop("integer",
+                                                "Maximum processes inside the sandbox. Minimum 1, maximum 64. Default 16.")},
+                          {"maxOutputBytes", prop("integer",
+                                                  "Maximum stdout plus stderr size in bytes. Minimum 1024, maximum 1048576. Default 65536.")}}),
             json::array({"filePath"}));
     }
 
@@ -237,19 +234,23 @@ namespace ToolSchemas
     {
         return makeTool(
             "editFile",
-            "Edits an existing file inside the workspace by replacing a specific line. "
-            "The line number is 1-based. oldContent must match the current line content "
-            "exactly, otherwise the operation must fail. newContent is the replacement. "
-            "Use this tool to make precise changes without rewriting the entire file. "
+            "Edits an existing file inside the workspace by replacing one specific line. "
+            "The line number is 1-based. "
+            "oldContent must be copied exactly from the current line, without the line number and without a trailing line break. "
+            "If oldContent does not match the current line, the operation fails and returns the current content of that line. "
+            "newContent replaces the whole line. An empty newContent clears the line. "
+            "Replaces one line of an existing file. For a block of several lines, prefer editSection. "
+            "Use this tool for precise changes without rewriting the entire file. "
             "Args: filePath, line, oldContent, newContent.",
             json::object({{"filePath", prop("string",
-                                            "Relative path of the existing file inside the workspace.")},
+                                            "Path relative to the workspace root, e.g. 'src/main.cpp'. "
+                                            "Do not use an absolute path or the workspace prefix.")},
                           {"line", prop("integer",
                                         "1-based line number to replace.")},
                           {"oldContent", prop("string",
-                                              "Exact current content of the target line.")},
+                                              "Exact current content of the target line, including spaces and indentation.")},
                           {"newContent", prop("string",
-                                              "New content that will replace the target line.")}}),
+                                              "New content for the line. An empty string clears the line.")}}),
             json::array({"filePath", "line", "oldContent", "newContent"}));
     }
 
@@ -258,12 +259,15 @@ namespace ToolSchemas
         return makeTool(
             "deleteFile",
             "Deletes a file or directory inside the workspace. "
-            "Directories are deleted recursively, including their contents. "
-            "The path must be relative to the workspace root. "
-            "Never use absolute paths or paths outside the workspace. "
-            "Args: path.",
+            "path must be relative to the workspace root, e.g. 'src/main.cpp' or 'build'. "
+            "Do not use absolute paths, '..' or the workspace prefix. "
+            "Non-empty directories are deleted only when recursive is true. "
+            "Symbolic links cannot be deleted. "
+            "Args: path, recursive.",
             json::object({{"path", prop("string",
-                                        "Relative path of the file or directory to delete.")}}),
+                                        "Path relative to the workspace root, e.g. 'src/main.cpp'.")},
+                          {"recursive", prop("boolean",
+                                             "Must be true to delete non-empty directories. Default: false.")}}),
             json::array({"path"}));
     }
 
@@ -271,17 +275,18 @@ namespace ToolSchemas
     {
         return makeTool(
             "copyFile",
-            "Copies a file or directory from anywhere accessible to the process "
-            "into the agent workspace. Directories are copied recursively. "
-            "source may be an absolute or relative path accessible to the process. "
-            "destination must be relative to the workspace root. "
-            "The operation does not overwrite existing destinations by default. "
-            "Symbolic links are rejected. "
+            "Copies a file or directory from anywhere accessible to the process into the workspace. "
+            "Directories are copied recursively. "
+            "source: path of the file or directory to copy. Prefer an absolute path to avoid ambiguity. "
+            "destination: path relative to the workspace root, including the final file or folder name "
+            "(e.g. 'data/config.json', not just 'data/'). "
+            "The destination must not already exist; nothing is overwritten. Symbolic links are rejected. "
             "Args: source, destination.",
             json::object({{"source", prop("string",
-                                          "Source file or directory path. May be outside the workspace.")},
+                                          "Source file or directory path. Prefer absolute (e.g. 'C:\\Users\\name\\file.txt'). May be outside the workspace.")},
                           {"destination", prop("string",
-                                               "Destination path relative to the workspace root.")}}),
+                                               "Destination path relative to the workspace root, including the final name "
+                                               "(e.g. 'data/config.json'). Must not already exist.")}}),
             json::array({"source", "destination"}));
     }
 
@@ -328,6 +333,35 @@ namespace ToolSchemas
             json::array({"limit"}));
     }
 
+    inline json editSection()
+    {
+        return makeTool(
+            "editSection",
+            "Replaces a block of consecutive lines in an existing file with new content. "
+            "Use it to rewrite a whole section, such as a Markdown heading and its body. "
+            "startLine and endLine are 1-based and inclusive. "
+            "oldContent must be the exact current text of lines startLine to endLine, joined with '\\n', "
+            "without line numbers and without a trailing line break. "
+            "If oldContent does not match, nothing is changed and the current block is returned. "
+            "newContent can have more or fewer lines than the original block. "
+            "Maximum block size: 300 lines. "
+            "Args: filePath, startLine, endLine, oldContent, newContent.",
+            json::object({{"filePath", prop("string",
+                                            "Path relative to the workspace root, e.g. 'docs/README.md'. "
+                                            "Do not use an absolute path or the workspace prefix.")},
+                          {"startLine", prop("integer",
+                                             "First line of the block to replace (1-based, inclusive).")},
+                          {"endLine", prop("integer",
+                                           "Last line of the block to replace (1-based, inclusive). Must be >= startLine.")},
+                          {"oldContent", prop("string",
+                                              "Exact current text of lines startLine to endLine, joined with '\\n'. "
+                                              "Copy it exactly, including indentation and blank lines.")},
+                          {"newContent", prop("string",
+                                              "Complete replacement text for the block, lines joined with '\\n'. "
+                                              "An empty string removes the block.")}}),
+            json::array({"filePath", "startLine", "endLine", "oldContent", "newContent"}));
+    }
+
     inline const std::vector<ToolGroup> &groups()
     {
         static const std::vector<ToolGroup> g = {
@@ -341,14 +375,15 @@ namespace ToolSchemas
                           writeFile(),
                           editFile(),
                           deleteFile(),
-                          copyFile()})},
+                          copyFile(),
+                          editSection()})},
 
             {"web",
              "Search the web and fetch page HTML.",
              json::array({getUrls(), getHTML()})},
 
             {"fact",
-             "Use database to remember, forget, list and search facts",
+             "Persistent memory about the user: remember durable facts (profession, preferences, projects, location) and recall them before answering questions about the user.",
              json::array({rememberFact(), forgetFact(), searchFacts(), listFacts()})},
 
             {"utils",
@@ -401,7 +436,8 @@ namespace ToolSchemas
                                                  rememberFact(),
                                                  forgetFact(),
                                                  searchFacts(),
-                                                 listFacts()});
+                                                 listFacts(),
+                                                 editSection()});
         return schemas;
     }
 

@@ -7,13 +7,20 @@
 #include <cctype>
 #include <chrono>
 #include <filesystem>
+#include <future>
 #include <limits>
+#include <mutex>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <vector>
 
 namespace
 {
     constexpr const char *ARG_ERROR_PREFIX = "Invalid arguments";
 
-    // Identifica erros de parse/argumento sem depender de texto solto.
     bool isArgumentError(const std::string &error)
     {
         return error.find("json.exception") != std::string::npos ||
@@ -72,6 +79,7 @@ json InternalTools::getSchema() const
 
     return schema;
 }
+
 void InternalTools::disableGroup(const std::string &group)
 {
     std::lock_guard lock(groupsMtx_);
@@ -87,51 +95,51 @@ void InternalTools::setToolEnabled(const std::string &tool, bool enabled)
         disabledTools_.insert(tool);
 }
 
-// ToolResult InternalTools::listToolGroup(const std::string &arguments)
-// {
-//     try
-//     {
-//         const auto args = json::parse(arguments);
+ToolResult InternalTools::listToolGroup(const std::string &arguments)
+{
+    try
+    {
+        const auto args = json::parse(arguments);
 
-//         if (!args.contains("group"))
-//         {
-//             std::lock_guard lock(groupsMtx_);
-//             std::string out;
-//             for (const auto &g : ToolSchemas::groups())
-//                 out += g.name + (activeGroups_.count(g.name) ? " [active]" : "") +
-//                        ": " + g.description + "\n";
-//             return {true, out};
-//         }
+        if (!args.contains("group"))
+        {
+            std::lock_guard lock(groupsMtx_);
+            std::string out;
+            for (const auto &g : ToolSchemas::groups())
+                out += g.name + (activeGroups_.count(g.name) ? " [active]" : "") +
+                       ": " + g.description + "\n";
+            return {true, out, ""};
+        }
 
-//         const std::string group = args.at("group").get<std::string>();
+        const std::string group = args.at("group").get<std::string>();
 
-//         for (const auto &g : ToolSchemas::groups())
-//         {
-//             if (g.name != group)
-//                 continue;
+        for (const auto &g : ToolSchemas::groups())
+        {
+            if (g.name != group)
+                continue;
 
-//             {
-//                 std::lock_guard lock(groupsMtx_);
-//                 activeGroups_.insert(group);
-//             }
+            {
+                std::lock_guard lock(groupsMtx_);
+                activeGroups_.insert(group);
+            }
 
-//             std::string names;
-//             for (const auto &t : g.tools)
-//             {
-//                 if (!names.empty())
-//                     names += ", ";
-//                 names += t.at("function").at("name").get<std::string>();
-//             }
-//             return {true, "Group enabled: " + group + ". Tools: " + names};
-//         }
+            std::string names;
+            for (const auto &t : g.tools)
+            {
+                if (!names.empty())
+                    names += ", ";
+                names += t.at("function").at("name").get<std::string>();
+            }
+            return {true, "Group enabled: " + group + ". Tools: " + names, ""};
+        }
 
-//         return {false, "", "Unknown group: " + group + ". Call listToolGroup without arguments to see the available groups."};
-//     }
-//     catch (const json::exception &e)
-//     {
-//         return {false, "", std::string("Invalid arguments: ") + e.what()};
-//     }
-// }
+        return {false, "", "Unknown group: " + group + ". Call listToolGroup without arguments to see the available groups."};
+    }
+    catch (const json::exception &e)
+    {
+        return {false, "", std::string("Invalid arguments: ") + e.what()};
+    }
+}
 
 std::future<ToolResult> InternalTools::execute(
     ToolCaller caller,
