@@ -49,12 +49,12 @@ namespace Definitions
 
     inline const std::set<std::string> allowedExt = {
         // Código
-        ".py", ".cpp", ".hpp", ".h", ".java", ".rs", ".c", ".cs", ".html", ".css", ."ts", ".js",
-        ".hpp",
+        ".py", ".cpp", ".hpp", ".h", ".java", ".rs", ".c", ".cs",
+        ".html", ".css", ".ts", ".js",
 
         // Texto e dados
-        ".txt",
-        ".md", ".csv", ".json", ".xml", ".yaml", ".yml", ".toml", ".ini", ".log"};
+        ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml",
+        ".toml", ".ini", ".log"};
 }
 
 #endif

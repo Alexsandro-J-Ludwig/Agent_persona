@@ -36,7 +36,15 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
             return {false, "", "Origem e destino são obrigatórios"};
 
         const fs::path sourceInput(sourceName);
+        if (!fs::exists(sourceInput))
+            return {false, "", "Origem não encontrada: " + sourceInput.string()};
+
         const fs::path destinationRelative(destinationName);
+        if (destinationRelative.empty() ||
+            destinationRelative.filename().empty())
+        {
+            return {false, "", "Destino inválido"};
+        }
 
         if (sourceInput.native().find(
                 fs::path::string_type(1, fs::path::value_type{})) !=
@@ -59,15 +67,7 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
                 return {false, "", "Destino fora do workspace"};
         }
 
-        if (destinationRelative.empty() ||
-            destinationRelative.filename().empty())
-        {
-            return {false, "", "Destino inválido"};
-        }
-
         // Resolve a origem.
-        if (!fs::exists(sourceInput))
-            return {false, "", "Origem não encontrada"};
 
         if (fs::is_symlink(fs::symlink_status(sourceInput)))
             return {false, "", "A origem não pode ser um link simbólico"};
@@ -148,10 +148,7 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
         if (fs::exists(finalDestination) ||
             fs::is_symlink(fs::symlink_status(finalDestination)))
         {
-            return {
-                false,
-                "",
-                "Já existe um arquivo ou diretório no destino"};
+            return {false, "", "Já existe um arquivo ou diretório no destino: " + finalDestination.string()};
         }
 
         if (isFile)

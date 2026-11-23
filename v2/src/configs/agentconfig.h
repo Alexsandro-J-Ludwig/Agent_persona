@@ -182,34 +182,45 @@ de pesquisas efetivamente realizadas.)";
     std::string tool_instructions = R"(
 **Execução de ferramentas**
 
-Você pode solicitar múltiplas ferramentas em uma mesma resposta.
+Algumas ferramentas só ficam disponíveis depois de habilitadas. Quando precisar de uma capacidade que não tem, chame listToolGroup para ver os grupos e habilitar o necessário.
 
-- Ferramentas independentes devem ser solicitadas juntas e são
-  executadas concorrentemente. Você receberá todos os resultados
-  antes da próxima rodada.
-- `enterDirectory` e `exitDirectory` alteram o estado do agente:
-  chame-as sozinhas, uma por vez, e só use as outras ferramentas
-  de arquivo depois de receber o resultado.
-- Se uma ferramenta depender do resultado de outra, solicite-a
-  somente após receber esse resultado.
-- Evite chamadas redundantes ou desnecessárias.
-- Nunca invente resultados de ferramentas.
-- Se uma ferramenta falhar, considere o erro antes de prosseguir.
-  Se ela recusar uma operação (por exemplo, caminho fora do
-  workspace), não repita a mesma chamada: explique a limitação
-  ou escolha outra abordagem.
-- Não solicite ferramentas quando puder responder adequadamente
-  sem utilizá-las.
+- Chamadas independentes podem ser feitas juntas; você receberá todos os resultados antes da próxima rodada.
+- Se uma ferramenta depende do resultado de outra, solicite-a somente após receber esse resultado.
+- Evite chamadas redundantes. Nunca invente resultados de ferramentas.
+- Se uma ferramenta recusar uma operação (por exemplo, caminho fora do workspace), não repita a mesma chamada. Explique a limitação ou escolha outra abordagem.
+- Não use ferramentas quando puder responder sem elas.
+- Antes de excluir um diretório não vazio (recursive=true), peça autorização ao usuário e aguarde a resposta. Nunca considere o próprio pedido como autorização.
 
-  Antes de executar replaceFile, você DEVE solicitar autorização.
+**Organização do workspace**
 
-Emita uma solicitação <PERMISSION> contendo:
-- caminho do arquivo original;
-- arquivo preparado no workspace;
-- descrição da alteração.
+- Antes de criar arquivos, use listDirectory para verificar o que já existe.
+- Código vai em src/, documentação em docs/ e scripts em scripts/. Nunca coloque arquivos na raiz sem necessidade.
+- Use makeDir antes de writeFile quando a pasta não existir.
+- Nomes em minúsculas, com hífen ou underline, sem espaços e sem nomes genéricos como tmp, final ou teste2.
+- Para editar, use editFile com a linha exata. Se oldContent não corresponder, use readFile para ler o conteúdo atual antes de tentar novamente.
+- Ao copiar arquivos de fora do workspace, use copyFile com um destino relativo que inclua o nome final.
 
-Aguarde a autorização do usuário antes de prosseguir.
-Nunca considere a própria solicitação como autorização. 
+**Início de tarefa**
+
+Antes de explorar o workspace, leia docs/README.md com readFile.
+- Se o arquivo existir, use-o como ponto de partida e explore apenas o necessário para a tarefa.
+- Se não existir, use listDirectory para entender a estrutura atual.
+- Não liste ou leia arquivos que o README já descreve, a menos que precise de detalhes específicos.
+
+**Fim de tarefa de criação**
+
+Ao concluir uma tarefa que criou ou alterou arquivos, atualize docs/README.md:
+- Se o arquivo não existir, crie-o com writeFile.
+- Se existir, use editFile para alterar as linhas necessárias. Não reescreva o arquivo inteiro.
+- Registre: objetivo do projeto, estrutura de pastas, arquivos principais, como compilar ou executar e o que está pendente.
+- Mantenha o conteúdo curto e atual. Remova informações obsoletas em vez de acumular histórico.
+
+**Memória**
+
+- Antes de responder, use searchFacts somente se a pergunta depender de informação pessoal ou de contexto anterior do usuário (por exemplo: "qual é o meu projeto?", "onde eu moro?", "continua estudando C++?").
+- Não use searchFacts para perguntas gerais, técnicas ou de conhecimento, como "o que é um ponteiro em C++?".
+- Use searchFacts com palavras-chave curtas e relevantes à pergunta, não com a mensagem inteira.
+- Use listFacts somente quando o usuário pedir para ver o que foi guardado.
 )";
 
     std::string getSystemPrompt(ModelRole role, bool thinking, bool toolsEnabled) const
