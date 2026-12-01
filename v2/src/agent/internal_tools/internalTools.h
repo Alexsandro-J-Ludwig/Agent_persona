@@ -97,6 +97,8 @@ private:
     ToolResult writeFile(const std::string &arguments);
     ToolResult listToolGroup(const std::string &arguments);
     ToolResult checkSyntax(const std::string &arguments);
+    ToolResult buildCode(const std::string &arguments);
+    ToolResult validateCodeFile(const std::string &path);
     ToolResult runCode(const std::string &arguments);
     ToolResult generate_title(const std::string &arguments);
     ToolResult editFile(const std::string &arguments);
@@ -107,8 +109,9 @@ private:
     ToolResult searchFacts(const std::string &arguments);
     ToolResult listFacts(const std::string &arguments);
     ToolResult editSection(const std::string &arguments);
+    ToolResult modelTransfer(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 24> TOOLS =
+    inline static const std::array<ToolInfo, 26> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -124,6 +127,7 @@ private:
           {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
           {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},
           {"checkSyntax", ToolCaller::Model, &InternalTools::checkSyntax},
+          {"buildCode", ToolCaller::Model, &InternalTools::buildCode},
           {"runCode", ToolCaller::Model, &InternalTools::runCode},
           {"editFile", ToolCaller::Model, &InternalTools::editFile},
           {"copyFile", ToolCaller::Model, &InternalTools::copyFile},
@@ -132,7 +136,8 @@ private:
           {"forgetFact", ToolCaller::Model, &InternalTools::forgetFact},
           {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
           {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
-          {"editSection", ToolCaller::Model, &InternalTools::editSection}}};
+          {"editSection", ToolCaller::Model, &InternalTools::editSection},
+          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer}}};
 };
 
 #endif

@@ -24,10 +24,15 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
           "qwen3.5-9B:latest",
           ModelRole::Agent,
           ModelBackend::LlmServer,
-          262144, // Depracted
-          131032,
+          1048576,
           30 * MINUTE, // Depracted
       },
+      {"qwen3-coder-30b:latest",
+       ModelRole::Coder,
+       ModelBackend::LlmServer,
+       262144,
+       131072,
+       0},
       {"qwen3-next-80b-a3b-thinking:latest",
        ModelRole::Think,
        ModelBackend::LlmServer,

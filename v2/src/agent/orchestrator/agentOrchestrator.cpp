@@ -90,8 +90,6 @@ std::string Orquestrador::run(
     Ollama::ThinkCallback thinkChunk,
     ToolCallback onTool)
 {
-    const Model &model = getModel(role);
-
     // Cria o histórico conforme o modelo selecionado.
 
     if (manager.getHistory().empty())
@@ -106,6 +104,8 @@ std::string Orquestrador::run(
 
     for (int round = 0;; round++)
     {
+        const Model &model = getModel(role);
+
         const bool toolsAllowed =
             round < Config::Properties::max_rounds;
 
@@ -182,10 +182,60 @@ std::string Orquestrador::run(
             response.toolCalls,
             [&](const std::string &name, const ToolResult &r)
             {
+                std::string output = r.success
+                                         ? r.output
+                                         : "Falha ao executar a ferramenta: " +
+                                               r.error + "\n" + r.output;
+
+                constexpr std::string_view transferTag = "#TRANSFER# ";
+
+                if (name == "modelTransfer" &&
+                    r.success &&
+                    r.output.starts_with(transferTag))
+                {
+                    try
+                    {
+                        const auto data = nlohmann::json::parse(
+                            r.output.substr(transferTag.size()));
+
+                        const auto modelName =
+                            data.at("model").get<std::string>();
+
+                        const bool newThinking =
+                            data.at("thinking").get<bool>();
+
+                        if (modelName != "Think" &&
+                            modelName != "Coder" &&
+                            modelName != "Agent")
+                        {
+                            throw std::runtime_error("Modelo inválido");
+                        }
+
+                        role = (modelName == "Think")   ? ModelRole::Think
+                               : (modelName == "Coder") ? ModelRole::Coder
+                                                        : ModelRole::Agent;
+
+                        thinking = newThinking;
+
+                        output = "Model transfer completed successfully. "
+                                 "Selected model: " +
+                                 modelName +
+                                 ". Continue executing the current task.";
+
+                        std::cerr << "[TRANSFER] Model: " << modelName
+                                  << " | Thinking: " << std::boolalpha
+                                  << thinking << '\n';
+                    }
+                    catch (const std::exception &e)
+                    {
+                        output = "Model transfer failed: " +
+                                 std::string(e.what());
+                    }
+                }
+
                 manager.addHistory(
                     "tool",
-                    r.success ? r.output
-                              : "Falha ao executar a ferramenta: " + r.error,
+                    output,
                     Ollama::json::array(),
                     name);
 

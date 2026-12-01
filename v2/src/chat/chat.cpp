@@ -367,7 +367,12 @@ auto onTool = [&](
             }
 
             terminal.setStatus(
-                std::string(role == ModelRole::Think ? "Think" : "Agent") +
+                std::string(
+                    role == ModelRole::Think ? 
+                    "Think" 
+                    : role == ModelRole::Coder 
+                        ? "Coder" 
+                        : "Agent") +
                 (thinking ? " | Thinking ON" : " | Thinking OFF"));
 
             terminal.startThinking();

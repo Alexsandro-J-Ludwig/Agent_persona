@@ -163,7 +163,7 @@ ToolResult InternalTools::editSection(const std::string &arguments)
         if (oldContent.size() > 200000 || newContent.size() > 200000)
             return {false, "", "Conteúdo excede o limite de 200000 bytes"};
 
-        const fs::path workspace = Definitions::ensure_dev_workspace();
+        const fs::path workspace = fs::canonical(Definitions::ensure_workspace());
         const fs::path relativePath(fileName);
 
         if (relativePath.is_absolute() || relativePath.has_root_name())

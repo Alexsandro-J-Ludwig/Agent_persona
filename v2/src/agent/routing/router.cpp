@@ -125,13 +125,12 @@ void Router::decideThink(const std::string &prompt)
         std::string modelName =
             decision["model"].get<std::string>();
 
-        if (modelName != "Agent" && modelName != "Think")
+        if (modelName != "Agent" && modelName != "Coder" && modelName != "Think")
             return;
 
-        agent.model =
-            modelName == "Think"
-                ? ModelRole::Think
-                : ModelRole::Agent;
+        agent.model = (modelName == "Think")   ? ModelRole::Think
+                      : (modelName == "Coder") ? ModelRole::Coder
+                                               : ModelRole::Agent;
 
         agent.thinking =
             decision["thinking"].get<bool>();
