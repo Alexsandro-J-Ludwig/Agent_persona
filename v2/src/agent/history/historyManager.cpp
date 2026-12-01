@@ -1,4 +1,5 @@
 #include "historyManager.h"
+#include "src/configs/contextconfig.h"
 #include "../internal_tools/internalTools.h"
 
 void HistoryManager::createHistory(
@@ -98,9 +99,12 @@ void HistoryManager::stripOldThinking()
 void HistoryManager::compressIfNeeded(ModelRole role)
 {
     const std::size_t estTokens = static_cast<std::size_t>(estimateChars() / 3.5);
-    const std::size_t limit = static_cast<std::size_t>(getModel(role).num_ctx * 0.7);
+    // ====== O AGENT COMPRIME EM 512K; OS DEMAIS MANTÊM SUA POLÍTICA ======
+    const std::size_t limit = role == ModelRole::Agent
+                                  ? Config::agentCompressionTokens
+                                  : static_cast<std::size_t>(getModel(role).num_ctx * 0.7);
 
-    if (estTokens > limit)
+    if (estTokens >= limit)
         compressor();
 }
 

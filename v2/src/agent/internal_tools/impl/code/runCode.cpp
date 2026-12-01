@@ -1,4 +1,5 @@
 #include "internalTools.h"
+#include "definitions.h"
 #include "src/agent/internal_tools/impl/sandbox/sandbox.h"
 
 #include <set>
@@ -76,17 +77,15 @@ ToolResult InternalTools::runCode(const std::string &arguments)
             requestedPath.has_root_directory())
             return {false, "", "Informe um caminho relativo à workspace."};
 
-        fs::path baseDirectory;
-        {
-            std::lock_guard<std::mutex> lock(directoryMutex);
-            baseDirectory = currentDirectory;
-        }
+        // ====== MESMA WORKSPACE USADA NA GRAVAÇÃO, EDIÇÃO E COMPILAÇÃO ======
+        const auto workspace = fs::canonical(Definitions::ensure_workspace());
+        const auto baseDirectory = workspace;
 
         const fs::path candidate = (baseDirectory / requestedPath).lexically_normal();
-        const fs::path relativePath = candidate.lexically_relative(rootDirectory);
+        const fs::path relativePath = candidate.lexically_relative(workspace);
 
         if (relativePath.empty() || *relativePath.begin() == ".." ||
-            candidate == rootDirectory)
+            candidate == workspace)
             return {false, "", "O arquivo solicitado está fora da workspace."};
 
         std::string extension = relativePath.extension().string();
@@ -99,7 +98,7 @@ ToolResult InternalTools::runCode(const std::string &arguments)
         if (!executableExtensions.contains(extension))
             return {false, "", "Extensão não executável. Suportadas: .py, .c, .cpp e .rs."};
 
-        config.workspace = rootDirectory;
+        config.workspace = workspace;
         config.sourceFile = relativePath;
 
         const Sandbox::Result execution = Sandbox::run(config);
@@ -110,7 +109,7 @@ ToolResult InternalTools::runCode(const std::string &arguments)
             execution.timedOut          ? "timeout"
             : execution.outputTruncated ? "limit_exceeded"
             : execution.compileFailed   ? "compile_error"
-            : execution.exitCode != 0   ? "runtime_error"
+            : !execution.success || execution.exitCode != 0 ? "runtime_error"
                                         : "success";
 
         const bool success = std::string_view(status) == "success";
@@ -120,7 +119,7 @@ ToolResult InternalTools::runCode(const std::string &arguments)
         std::string error;
         if (!success)
         {
-            error = execution.platformError.empty()
+            error = !execution.error.empty() ? execution.error : execution.platformError.empty()
                         ? std::string("status: ") + status
                         : execution.platformError;
         }

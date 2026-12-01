@@ -38,6 +38,26 @@ namespace ToolSchemas
                              {"description", description}});
     }
 
+    inline json modelTransfer()
+    {
+        json agentPrompt = prop("string",
+                                "Describe the current task, relevant context, constraints, progress and why another specialization is needed. "
+                                "At least 64 characters are required.");
+        agentPrompt["minLength"] = 64;
+
+        return makeTool(
+            "modelTransfer",
+            "Requests a model transfer when the current task needs another specialization. "
+            "A routing model selects Agent (general tasks), Think (complex reasoning) or Coder (programming), "
+            "and whether thinking is enabled. You do not select the destination directly. "
+            "On success, the orchestrator switches models and continues the current task; "
+            "this is a handoff, not a separate specialist consultation. "
+            "Use only when a different specialization is needed, not for routine steps or repeated transfers. "
+            "Args: agentPrompt (required string, minimum 64 characters).",
+            json::object({{"agentPrompt", agentPrompt}}),
+            json::array({"agentPrompt"}));
+    }
+
     inline json calculator()
     {
         json operation = prop("string", "Arithmetic operator.");
@@ -90,17 +110,25 @@ namespace ToolSchemas
 
     inline json readFile()
     {
+        json init = prop("integer", "Linha inicial, contando a partir de 1. Opcional: omita para começar na linha 1.");
+        init["minimum"] = 1;
+        json ends = prop("integer", "Última linha a ler, incluída no resultado. Deve ser >= init. Opcional: omita para ler até o fim.");
+        ends["minimum"] = 1;
+
         return makeTool(
             "readFile",
-            "Reads a source code file (.py, .cpp, .hpp, .h, .java, .rs, .c, .cs) and returns "
-            "its lines numbered as 'N: text'. The first line of the result reports total_lines "
-            "and whether the output was truncated. Use init and ends (1-based, inclusive) to read "
-            "a specific range; if the output is truncated, call again with init set to the next "
-            "unread line. Args: filePath (string, required), init (integer, optional, default 1), "
-            "ends (integer, optional, default end of file).",
-            json::object({{"filePath", prop("string", "Path to the code file.")},
-                          {"init", prop("integer", "First line to read (1-based). Optional, defaults to 1.")},
-                          {"ends", prop("integer", "Last line to read (inclusive). Optional, defaults to end of file.")}}),
+            "Lê um arquivo de texto existente, incluindo código, Markdown e configurações. Não altera o arquivo. "
+            "Envie um objeto JSON de argumentos: filePath é obrigatório e inclui nome e extensão; init e ends são opcionais. "
+            "Caminhos relativos partem do workspace de desenvolvimento, o mesmo usado por editFile/editSection. "
+            "Para arquivos externos, use o caminho absoluto descoberto pelas ferramentas de exploração. "
+            "Exemplo para ler tudo: {\"filePath\":\"src/main.cpp\"}. "
+            "Exemplo para ler as linhas 10 a 30: {\"filePath\":\"src/main.cpp\",\"init\":10,\"ends\":30}. "
+            "A saída contém um cabeçalho e linhas no formato '10: conteúdo'. Os números são referências, não fazem parte do arquivo. "
+            "Copie somente o conteúdo após o prefixo 'N: ', preservando os espaços restantes, ao preparar uma edição. "
+            "Se truncated=true, continue com init igual a next_init. Se o arquivo não existir, verifique o caminho antes de repetir.",
+            json::object({{"filePath", prop("string", "Caminho do arquivo com extensão. Exemplo no workspace: src/main.cpp ou docs/README.md. Aceita também caminho absoluto para leitura externa.")},
+                          {"init", init},
+                          {"ends", ends}}),
             json::array({"filePath"}));
     }
 
@@ -158,7 +186,9 @@ namespace ToolSchemas
     {
         return makeTool(
             "writeFile",
-            "Creates a new Markdown file inside the workspace. "
+            "Creates a new source, data or Markdown file inside the workspace. "
+            "Saving or editing C/C++/Rust automatically checks syntax and compiles a self-contained program; "
+            "headers and supported interpreted languages are syntax-checked. A validation failure leaves the file saved: edit it to fix diagnostics. "
             "Use this tool whenever you need to save generated code, documentation, notes, plans or reports. "
             "The file is created directly inside the workspace or in a relative subdirectory. "
             "The parent directory must exist; use makeDir first when necessary. "
@@ -169,7 +199,7 @@ namespace ToolSchemas
             json::object({{"fileName", prop("string",
                                             "Relative file path WITHOUT extension, e.g. 'docs/installation'.")},
                           {"extension", prop("string",
-                                             "File extension. Use 'md'. Other extensions are not supported.")},
+                                             "Allowed extension without dot, e.g. cpp, c, rs, py, h, hpp, md, json.")},
                           {"content", prop("string",
                                            "Complete content to write into the file. Maximum 200000 bytes.")}}),
             json::array({"fileName", "extension", "content"}));
@@ -180,17 +210,17 @@ namespace ToolSchemas
         return makeTool(
             "checkSyntax",
             "Checks the syntax of one file inside the workspace without running it. "
-            "Supported: .c (clang -std=c17), .cpp/.h/.hpp (clang++ -std=c++20), "
-            ".py (python3 -m py_compile), .rs (rustc, type and syntax check), "
+            "Supported: .c (GCC/Clang -std=c17), .cpp/.h/.hpp (G++/Clang++ -std=c++20), "
+            ".py (Python compile without execution), .rs (rustc, type and syntax check), "
             ".java (javac), .cs (csc or mcs), .json, .xml, .yaml/.yml, .toml, .ini, .csv, .md. "
             "Does not run the program and does not detect linker or runtime errors. "
             "The output is a JSON string with: "
-            "status (success | syntax_error | tool_unavailable), exitCode, stdout, stderr, truncated. "
+            "status (success | syntax_error | tool_unavailable | timeout), exitCode, stdout, stderr, truncated. "
             "Actions by status: "
-            "success: continue, and use runCode if the file is a program. "
+            "success: use buildCode when a native executable is required; runCode is optional testing, not artifact delivery. "
             "syntax_error: read stderr, fix the file with editFile or editSection, and check again. "
             "tool_unavailable: the checker is not installed; do not change the file because of it, and tell the user. "
-            "Always call checkSyntax after writing code and fix every syntax_error before runCode.",
+            "Saving/editing supported source files automatically validates them. Inspect that result and fix every reported error.",
             json::object({{"filePath", prop("string",
                                             "Path relative to the workspace root, e.g. 'src/main.cpp'. "
                                             "Absolute paths and paths outside the workspace are forbidden.")}}),
@@ -230,27 +260,42 @@ namespace ToolSchemas
             json::array({"filePath"}));
     }
 
+    // ====== COMPILAÇÃO SEM EXECUÇÃO, COM BINÁRIO PERSISTENTE ======
+    inline json buildCode()
+    {
+        return makeTool("buildCode",
+                        "Checks syntax then compiles one self-contained .c, .cpp or .rs file with its own entry point. "
+                        "Does not run the generated program. Returns status, syntaxChecked, exitCode, stderr and artifact on success. "
+                        "The executable remains under workspace/build. For multi-file projects or external dependencies, report the limitation; "
+                        "do not claim this tool builds arbitrary CMake/Cargo projects. Scripts are not native executables. "
+                        "Only claim compilation succeeded after status=success and an artifact path is returned.",
+                        json::object({{"filePath", prop("string", "Source path relative to workspace root.")}}),
+                        json::array({"filePath"}));
+    }
+
     inline json editFile()
     {
+        json line = prop("integer", "Número da linha existente a substituir, contado a partir de 1 e obtido na leitura mais recente do arquivo. Não envie como texto.");
+        line["minimum"] = 1;
+
         return makeTool(
             "editFile",
-            "Edits an existing file inside the workspace by replacing one specific line. "
-            "The line number is 1-based. "
-            "oldContent must be copied exactly from the current line, without the line number and without a trailing line break. "
-            "If oldContent does not match the current line, the operation fails and returns the current content of that line. "
-            "newContent replaces the whole line. An empty newContent clears the line. "
-            "Replaces one line of an existing file. For a block of several lines, prefer editSection. "
-            "Use this tool for precise changes without rewriting the entire file. "
-            "Args: filePath, line, oldContent, newContent.",
+            "Substitui UMA linha existente de um arquivo no workspace. Para substituir várias linhas existentes, use editSection. "
+            "Envie um objeto JSON com os quatro campos obrigatórios: filePath, line, oldContent e newContent. "
+            "Primeiro leia a linha com readFile. Se a saída for '12:     return 0;', envie line=12 e oldContent='    return 0;'. "
+            "Não inclua '12: ', marcadores Markdown ou quebra de linha em oldContent. Preserve exatamente espaços e tabulações. "
+            "newContent é a substituição completa, não apenas a palavra alterada. Pode conter quebras de linha para expandir a linha original. "
+            "newContent vazio REMOVE a linha; para manter uma linha em branco, envie uma quebra de linha como newContent. "
+            "Exemplo: {\"filePath\":\"src/main.cpp\",\"line\":12,\"oldContent\":\"    return 0;\",\"newContent\":\"    return 1;\"}. "
+            "Se oldContent não corresponder, nada é alterado: leia o trecho atual e refaça a chamada com o conteúdo e a numeração atuais. "
+            "Uma edição pode mudar a numeração das linhas seguintes. Examine também o relatório automático de validação após salvar.",
             json::object({{"filePath", prop("string",
-                                            "Path relative to the workspace root, e.g. 'src/main.cpp'. "
-                                            "Do not use an absolute path or the workspace prefix.")},
-                          {"line", prop("integer",
-                                        "1-based line number to replace.")},
+                                            "Caminho relativo ao workspace, com nome e extensão, por exemplo src/main.cpp. Não envie caminho absoluto nem o prefixo do workspace.")},
+                          {"line", line},
                           {"oldContent", prop("string",
-                                              "Exact current content of the target line, including spaces and indentation.")},
+                                              "Texto EXATO da linha atual, incluindo indentação. Sem o prefixo numérico de readFile e sem quebra de linha final. String vazia somente se a linha atual estiver vazia.")},
                           {"newContent", prop("string",
-                                              "New content for the line. An empty string clears the line.")}}),
+                                              "Texto completo que substituirá a linha. Preserve a indentação desejada. Use quebras de linha para inserir várias linhas; string vazia remove a linha original.")}}),
             json::array({"filePath", "line", "oldContent", "newContent"}));
     }
 
@@ -391,8 +436,8 @@ namespace ToolSchemas
              json::array({calculator()})},
 
             {"code",
-             "Check syntax and run code files from the workspace in a sandbox.",
-             json::array({checkSyntax(), runCode()})}};
+             "Check syntax, compile a persistent executable without running it, or test code in a sandbox.",
+             json::array({checkSyntax(), buildCode(), runCode()})}};
 
         return g;
     }
@@ -420,6 +465,7 @@ namespace ToolSchemas
     inline const json &all()
     {
         static const json schemas = json::array({listToolGroup(),
+                                                 modelTransfer(),
                                                  calculator(),
                                                  searchFiles(),
                                                  listDirectory(),
@@ -429,6 +475,7 @@ namespace ToolSchemas
                                                  makeDir(),
                                                  writeFile(),
                                                  checkSyntax(),
+                                                 buildCode(),
                                                  runCode(),
                                                  editFile(),
                                                  copyFile(),
@@ -441,10 +488,10 @@ namespace ToolSchemas
         return schemas;
     }
 
-    // Único schema visível por padrão
+    // Schemas visíveis por padrão: descoberta de ferramentas e transferência.
     inline const json &initial()
     {
-        static const json s = json::array({listToolGroup()});
+        static const json s = json::array({listToolGroup(), modelTransfer()});
         return s;
     }
 }

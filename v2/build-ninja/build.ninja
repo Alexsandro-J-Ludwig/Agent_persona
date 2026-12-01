@@ -18,7 +18,7 @@
 #############################################
 # Minimal version of Ninja required by this file
 
-ninja_required_version = 1.5
+ninja_required_version = 1.8
 
 # =============================================================================
 # Include auxiliary files.
@@ -45,147 +45,408 @@ cmake_ninja_workdir = C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/
 build cmake_object_order_depends_target_agent: phony || cmake_object_order_depends_target_component cmake_object_order_depends_target_dom cmake_object_order_depends_target_fmt cmake_object_order_depends_target_md4c cmake_object_order_depends_target_screen
 
 build CMakeFiles/agent.dir/src/main.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/main.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\main.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/configs/models.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/configs/models.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\configs\models.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\configs
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/configs/dotenv.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/configs/dotenv.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\configs\dotenv.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\configs
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/configs/httplibconfig.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/configs/httplibconfig.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\configs\httplibconfig.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\configs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/configs/searxng.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/configs/searxng.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\configs\searxng.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\configs
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/ollama/ollama.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/ollama/ollama.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\ollama\ollama.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\ollama
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/agent/orchestrator/agentOrchestrator.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/orchestrator/agentOrchestrator.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\orchestrator\agentOrchestrator.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\orchestrator
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/agent/orchestrator/speach/speach.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/orchestrator/speach/speach.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\orchestrator\speach\speach.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\orchestrator\speach
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/agent/routing/router.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/routing/router.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\routing\router.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\routing
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/agent/history/historyManager.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/history/historyManager.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\history\historyManager.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\history
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/chat/chat.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/chat/chat.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\chat\chat.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\chat
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/terminal/terminal.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/terminal/terminal.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\terminal\terminal.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\terminal
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/markdown/markdownRenderer.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/markdown/markdownRenderer.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\markdown\markdownRenderer.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\markdown
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/markdown/markdownFtxui.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/markdown/markdownFtxui.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\markdown\markdownFtxui.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\markdown
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 build CMakeFiles/agent.dir/src/agent/internal_tools/internalTools.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/internalTools.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\internalTools.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/audio/audioPlayer.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/audio/audioPlayer.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\audio\audioPlayer.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\audio
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/audio/stopAudio.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/audio/stopAudio.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\audio\stopAudio.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\audio
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/calculator.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/calculator.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\calculator.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/buildCode.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/code/buildCode.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code\buildCode.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/checkSyntax.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/code/checkSyntax.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code\checkSyntax.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/runCode.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/code/runCode.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code\runCode.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/writeFile.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/code/writeFile.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code\writeFile.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\code
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/forgetFact.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/facts/forgetFact.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts\forgetFact.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/listFact.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/facts/listFact.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts\listFact.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/rememberFact.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/facts/rememberFact.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts\rememberFact.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/searchFact.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/facts/searchFact.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts\searchFact.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\facts
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/copyFile.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/copyFile.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\copyFile.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/deleteFile.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/deleteFile.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\deleteFile.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/editFile.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/editFile.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\editFile.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/editSection.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/editSection.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\editSection.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/listDirectory.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/listDirectory.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\listDirectory.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/makeDir.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/makeDir.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\makeDir.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/readFile.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/readFile.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\readFile.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/searchFiles.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/fs/searchFiles.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs\searchFiles.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\fs
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/compressor.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/meta/compressor.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta\compressor.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/decideThink.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/meta/decideThink.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta\decideThink.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/generate_title.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/meta/generate_title.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta\generate_title.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/listToolGroup.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/meta/listToolGroup.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta\listToolGroup.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/modelTrasnfer.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/meta/modelTrasnfer.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta\modelTrasnfer.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\meta
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/web/getHTML.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/web/getHTML.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\web\getHTML.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\web
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/web/getURL.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/web/getURL.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\web\getURL.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\web
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
 build CMakeFiles/agent.dir/src/agent/internal_tools/audio/ttsService.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/audio/ttsService.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\audio\ttsService.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\audio
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
+build CMakeFiles/agent.dir/src/agent/memory/memory.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/memory/memory.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\memory\memory.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\memory
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
 build CMakeFiles/agent.dir/src/agent/tasks/taskManager.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/tasks/taskManager.cpp || cmake_object_order_depends_target_agent
-  DEFINES = -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
   DEP_FILE = CMakeFiles\agent.dir\src\agent\tasks\taskManager.cpp.obj.d
   FLAGS = -std=c++20
-  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
   OBJECT_DIR = CMakeFiles\agent.dir
   OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\tasks
+  TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
+
+build CMakeFiles/agent.dir/src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp.obj: CXX_COMPILER__agent_unscanned_ C$:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp || cmake_object_order_depends_target_agent
+  DEFINES = -DBOOST_FILESYSTEM_NO_LIB -DBOOST_FILESYSTEM_STATIC_LINK=1 -DCPPHTTPLIB_OPENSSL_SUPPORT -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\agent.dir\src\agent\internal_tools\impl\sandbox\sandbox_windows.cpp.obj.d
+  FLAGS = -std=c++20
+  INCLUDES = -IC:/Users/homolog/Downloads/AI_test/v2 -IC:/Users/homolog/Downloads/AI_test/v2/libs -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-src/src -IC:/Users/homolog/Downloads/AI_test/v2/src/agent/internal_tools -IC:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-src/include -isystem C:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-src/include
+  OBJECT_DIR = CMakeFiles\agent.dir
+  OBJECT_FILE_DIR = CMakeFiles\agent.dir\src\agent\internal_tools\impl\sandbox
   TARGET_SUPPORT_DIR = CMakeFiles\agent.dir
 
 
@@ -196,8 +457,8 @@ build CMakeFiles/agent.dir/src/agent/tasks/taskManager.cpp.obj: CXX_COMPILER__ag
 #############################################
 # Link the executable agent.exe
 
-build agent.exe: CXX_EXECUTABLE_LINKER__agent_ CMakeFiles/agent.dir/src/main.cpp.obj CMakeFiles/agent.dir/src/configs/models.cpp.obj CMakeFiles/agent.dir/src/configs/dotenv.cpp.obj CMakeFiles/agent.dir/src/configs/httplibconfig.cpp.obj CMakeFiles/agent.dir/src/ollama/ollama.cpp.obj CMakeFiles/agent.dir/src/agent/orchestrator/agentOrchestrator.cpp.obj CMakeFiles/agent.dir/src/agent/orchestrator/speach/speach.cpp.obj CMakeFiles/agent.dir/src/agent/routing/router.cpp.obj CMakeFiles/agent.dir/src/agent/history/historyManager.cpp.obj CMakeFiles/agent.dir/src/chat/chat.cpp.obj CMakeFiles/agent.dir/src/terminal/terminal.cpp.obj CMakeFiles/agent.dir/src/markdown/markdownRenderer.cpp.obj CMakeFiles/agent.dir/src/markdown/markdownFtxui.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/internalTools.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/audio/ttsService.cpp.obj CMakeFiles/agent.dir/src/agent/tasks/taskManager.cpp.obj | _deps/fmt-build/libfmt.a _deps/md4c-build/src/libmd4c.a C$:/msys64/ucrt64/lib/libssl.dll.a C$:/msys64/ucrt64/lib/libcrypto.dll.a C$:/msys64/ucrt64/lib/libsndfile.dll.a _deps/ftxui-build/libftxui-component.a _deps/ftxui-build/libftxui-dom.a _deps/ftxui-build/libftxui-screen.a C$:/msys64/ucrt64/lib/libportaudio.dll.a || _deps/fmt-build/libfmt.a _deps/ftxui-build/libftxui-component.a _deps/ftxui-build/libftxui-dom.a _deps/ftxui-build/libftxui-screen.a _deps/md4c-build/src/libmd4c.a
-  LINK_LIBRARIES = _deps/fmt-build/libfmt.a  _deps/md4c-build/src/libmd4c.a  C:/msys64/ucrt64/lib/libssl.dll.a  C:/msys64/ucrt64/lib/libcrypto.dll.a  C:/msys64/ucrt64/lib/libsndfile.dll.a  -lws2_32  -lcrypt32  _deps/ftxui-build/libftxui-component.a  _deps/ftxui-build/libftxui-dom.a  _deps/ftxui-build/libftxui-screen.a  C:/msys64/ucrt64/lib/libportaudio.dll.a  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
+build agent.exe: CXX_EXECUTABLE_LINKER__agent_ CMakeFiles/agent.dir/src/main.cpp.obj CMakeFiles/agent.dir/src/configs/models.cpp.obj CMakeFiles/agent.dir/src/configs/dotenv.cpp.obj CMakeFiles/agent.dir/src/configs/httplibconfig.cpp.obj CMakeFiles/agent.dir/src/configs/searxng.cpp.obj CMakeFiles/agent.dir/src/ollama/ollama.cpp.obj CMakeFiles/agent.dir/src/agent/orchestrator/agentOrchestrator.cpp.obj CMakeFiles/agent.dir/src/agent/orchestrator/speach/speach.cpp.obj CMakeFiles/agent.dir/src/agent/routing/router.cpp.obj CMakeFiles/agent.dir/src/agent/history/historyManager.cpp.obj CMakeFiles/agent.dir/src/chat/chat.cpp.obj CMakeFiles/agent.dir/src/terminal/terminal.cpp.obj CMakeFiles/agent.dir/src/markdown/markdownRenderer.cpp.obj CMakeFiles/agent.dir/src/markdown/markdownFtxui.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/internalTools.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/audio/audioPlayer.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/audio/stopAudio.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/calculator.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/buildCode.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/checkSyntax.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/runCode.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/code/writeFile.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/forgetFact.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/listFact.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/rememberFact.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/facts/searchFact.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/copyFile.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/deleteFile.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/editFile.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/editSection.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/listDirectory.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/makeDir.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/readFile.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/fs/searchFiles.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/compressor.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/decideThink.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/generate_title.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/listToolGroup.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/meta/modelTrasnfer.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/web/getHTML.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/web/getURL.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/audio/ttsService.cpp.obj CMakeFiles/agent.dir/src/agent/memory/memory.cpp.obj CMakeFiles/agent.dir/src/agent/tasks/taskManager.cpp.obj CMakeFiles/agent.dir/src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp.obj | _deps/fmt-build/libfmt.a _deps/md4c-build/src/libmd4c.a C$:/msys64/ucrt64/lib/libssl.dll.a C$:/msys64/ucrt64/lib/libcrypto.dll.a C$:/msys64/ucrt64/lib/libsndfile.dll.a C$:/msys64/ucrt64/lib/libsqlite3.dll.a C$:/msys64/ucrt64/lib/libboost_filesystem-mt.a _deps/ftxui-build/libftxui-component.a _deps/ftxui-build/libftxui-dom.a _deps/ftxui-build/libftxui-screen.a C$:/msys64/ucrt64/lib/libportaudio.dll.a || _deps/fmt-build/libfmt.a _deps/ftxui-build/libftxui-component.a _deps/ftxui-build/libftxui-dom.a _deps/ftxui-build/libftxui-screen.a _deps/md4c-build/src/libmd4c.a
+  LINK_LIBRARIES = _deps/fmt-build/libfmt.a  _deps/md4c-build/src/libmd4c.a  C:/msys64/ucrt64/lib/libssl.dll.a  C:/msys64/ucrt64/lib/libcrypto.dll.a  C:/msys64/ucrt64/lib/libsndfile.dll.a  C:/msys64/ucrt64/lib/libsqlite3.dll.a  C:/msys64/ucrt64/lib/libboost_filesystem-mt.a  -lws2_32  -lcrypt32  -ladvapi32  -luserenv  -lole32  _deps/ftxui-build/libftxui-component.a  _deps/ftxui-build/libftxui-dom.a  _deps/ftxui-build/libftxui-screen.a  C:/msys64/ucrt64/lib/libportaudio.dll.a  -lbcrypt  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\agent.dir
   POST_BUILD = cd .
   PRE_LINK = cd .
@@ -2100,16 +2361,30 @@ build _deps/md4c-build/src/all: phony _deps/md4c-build/src/libmd4c.a _deps/md4c-
 
 
 #############################################
+# Phony target to force glob verification run.
+
+build C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/VerifyGlobs.cmake_force: phony
+
+
+#############################################
+# Re-run CMake to check if globbed directories changed.
+
+build C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/cmake.verify_globs: VERIFY_GLOBS | C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/VerifyGlobs.cmake_force
+  pool = console
+  restat = 1
+
+
+#############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/examples/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/doc/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/src/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/md2html/cmake_install.cmake: RERUN_CMAKE | C$:/Users/homolog/Downloads/AI_test/v2/CMakeLists.txt C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfig.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets-release.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets.cmake C$:/msys64/ucrt64/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCXXInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCheckCompilerFlagCommonPatterns.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindDependencyMacro.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakePackageConfigHelpers.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPack.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPackComponent.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent/CMakeLists.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/FindGit.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindOpenSSL.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageHandleStandardArgs.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageMessage.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPkgConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/GNUInstallDirs.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckFlagCommonConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake C$:/msys64/ucrt64/share/cmake/Modules/WriteBasicConfigVersionFile.cmake C$:/msys64/ucrt64/share/cmake/Templates/CPackConfig.cmake.in CMakeCache.txt CMakeFiles/4.3.3/CMakeCCompiler.cmake CMakeFiles/4.3.3/CMakeCXXCompiler.cmake CMakeFiles/4.3.3/CMakeRCCompiler.cmake CMakeFiles/4.3.3/CMakeSystem.cmake _deps/fmt-src/CMakeLists.txt _deps/fmt-src/support/cmake/JoinPaths.cmake _deps/ftxui-src/CMakeLists.txt _deps/ftxui-src/cmake/ftxui-config.cmake.in _deps/ftxui-src/cmake/ftxui_benchmark.cmake _deps/ftxui-src/cmake/ftxui_coverage.cmake _deps/ftxui-src/cmake/ftxui_export.cmake _deps/ftxui-src/cmake/ftxui_fuzzer.cmake _deps/ftxui-src/cmake/ftxui_install.cmake _deps/ftxui-src/cmake/ftxui_message.cmake _deps/ftxui-src/cmake/ftxui_modules.cmake _deps/ftxui-src/cmake/ftxui_package.cmake _deps/ftxui-src/cmake/ftxui_set_options.cmake _deps/ftxui-src/cmake/ftxui_test.cmake _deps/ftxui-src/cmake/iwyu.cmake _deps/ftxui-src/doc/CMakeLists.txt _deps/ftxui-src/examples/CMakeLists.txt _deps/ftxui-src/ftxui.pc.in _deps/md4c-src/CMakeLists.txt _deps/md4c-src/md2html/CMakeLists.txt _deps/md4c-src/src/CMakeLists.txt _deps/md4c-src/src/md4c-html.pc.in _deps/md4c-src/src/md4c.pc.in
+build build.ninja C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/examples/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/ftxui-build/doc/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/fmt-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/src/cmake_install.cmake C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/_deps/md4c-build/md2html/cmake_install.cmake: RERUN_CMAKE C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/cmake.verify_globs | C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/VerifyGlobs.cmake C$:/Users/homolog/Downloads/AI_test/v2/CMakeLists.txt C$:/msys64/ucrt64/lib/cmake/Boost-1.91.0/BoostConfig.cmake C$:/msys64/ucrt64/lib/cmake/Boost-1.91.0/BoostConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfig.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets-release.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-targets-release.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-targets.cmake C$:/msys64/ucrt64/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCXXInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCheckCompilerFlagCommonPatterns.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindDependencyMacro.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakePackageConfigHelpers.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPack.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPackComponent.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent/CMakeLists.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/FindBoost.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindGit.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindOpenSSL.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageHandleStandardArgs.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageMessage.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPkgConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindSQLite3.cmake C$:/msys64/ucrt64/share/cmake/Modules/GNUInstallDirs.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckFlagCommonConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake C$:/msys64/ucrt64/share/cmake/Modules/WriteBasicConfigVersionFile.cmake C$:/msys64/ucrt64/share/cmake/Templates/CPackConfig.cmake.in CMakeCache.txt CMakeFiles/4.3.3/CMakeCCompiler.cmake CMakeFiles/4.3.3/CMakeCXXCompiler.cmake CMakeFiles/4.3.3/CMakeRCCompiler.cmake CMakeFiles/4.3.3/CMakeSystem.cmake _deps/fmt-src/CMakeLists.txt _deps/fmt-src/support/cmake/JoinPaths.cmake _deps/ftxui-src/CMakeLists.txt _deps/ftxui-src/cmake/ftxui-config.cmake.in _deps/ftxui-src/cmake/ftxui_benchmark.cmake _deps/ftxui-src/cmake/ftxui_coverage.cmake _deps/ftxui-src/cmake/ftxui_export.cmake _deps/ftxui-src/cmake/ftxui_fuzzer.cmake _deps/ftxui-src/cmake/ftxui_install.cmake _deps/ftxui-src/cmake/ftxui_message.cmake _deps/ftxui-src/cmake/ftxui_modules.cmake _deps/ftxui-src/cmake/ftxui_package.cmake _deps/ftxui-src/cmake/ftxui_set_options.cmake _deps/ftxui-src/cmake/ftxui_test.cmake _deps/ftxui-src/cmake/iwyu.cmake _deps/ftxui-src/doc/CMakeLists.txt _deps/ftxui-src/examples/CMakeLists.txt _deps/ftxui-src/ftxui.pc.in _deps/md4c-src/CMakeLists.txt _deps/md4c-src/md2html/CMakeLists.txt _deps/md4c-src/src/CMakeLists.txt _deps/md4c-src/src/md4c-html.pc.in _deps/md4c-src/src/md4c.pc.in
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build C$:/Users/homolog/Downloads/AI_test/v2/CMakeLists.txt C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfig.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets-release.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets.cmake C$:/msys64/ucrt64/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCXXInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCheckCompilerFlagCommonPatterns.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindDependencyMacro.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakePackageConfigHelpers.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPack.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPackComponent.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent/CMakeLists.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/FindGit.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindOpenSSL.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageHandleStandardArgs.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageMessage.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPkgConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/GNUInstallDirs.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckFlagCommonConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake C$:/msys64/ucrt64/share/cmake/Modules/WriteBasicConfigVersionFile.cmake C$:/msys64/ucrt64/share/cmake/Templates/CPackConfig.cmake.in CMakeCache.txt CMakeFiles/4.3.3/CMakeCCompiler.cmake CMakeFiles/4.3.3/CMakeCXXCompiler.cmake CMakeFiles/4.3.3/CMakeRCCompiler.cmake CMakeFiles/4.3.3/CMakeSystem.cmake _deps/fmt-src/CMakeLists.txt _deps/fmt-src/support/cmake/JoinPaths.cmake _deps/ftxui-src/CMakeLists.txt _deps/ftxui-src/cmake/ftxui-config.cmake.in _deps/ftxui-src/cmake/ftxui_benchmark.cmake _deps/ftxui-src/cmake/ftxui_coverage.cmake _deps/ftxui-src/cmake/ftxui_export.cmake _deps/ftxui-src/cmake/ftxui_fuzzer.cmake _deps/ftxui-src/cmake/ftxui_install.cmake _deps/ftxui-src/cmake/ftxui_message.cmake _deps/ftxui-src/cmake/ftxui_modules.cmake _deps/ftxui-src/cmake/ftxui_package.cmake _deps/ftxui-src/cmake/ftxui_set_options.cmake _deps/ftxui-src/cmake/ftxui_test.cmake _deps/ftxui-src/cmake/iwyu.cmake _deps/ftxui-src/doc/CMakeLists.txt _deps/ftxui-src/examples/CMakeLists.txt _deps/ftxui-src/ftxui.pc.in _deps/md4c-src/CMakeLists.txt _deps/md4c-src/md2html/CMakeLists.txt _deps/md4c-src/src/CMakeLists.txt _deps/md4c-src/src/md4c-html.pc.in _deps/md4c-src/src/md4c.pc.in: phony
+build C$:/Users/homolog/Downloads/AI_test/v2/build-ninja/CMakeFiles/VerifyGlobs.cmake C$:/Users/homolog/Downloads/AI_test/v2/CMakeLists.txt C$:/msys64/ucrt64/lib/cmake/Boost-1.91.0/BoostConfig.cmake C$:/msys64/ucrt64/lib/cmake/Boost-1.91.0/BoostConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfig.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileConfigVersion.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets-release.cmake C$:/msys64/ucrt64/lib/cmake/SndFile/SndFileTargets.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_assert-1.91.0/boost_assert-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_bind-1.91.0/boost_bind-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_compat-1.91.0/boost_compat-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_concept_check-1.91.0/boost_concept_check-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_config-1.91.0/boost_config-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_container_hash-1.91.0/boost_container_hash-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_core-1.91.0/boost_core-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_describe-1.91.0/boost_describe-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_detail-1.91.0/boost_detail-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-targets-release.cmake C$:/msys64/ucrt64/lib/cmake/boost_filesystem-1.91.0-static/boost_filesystem-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_function-1.91.0/boost_function-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_function_types-1.91.0/boost_function_types-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_functional-1.91.0/boost_functional-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_fusion-1.91.0/boost_fusion-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_headers-1.91.0/boost_headers-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_io-1.91.0/boost_io-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_iterator-1.91.0/boost_iterator-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_mp11-1.91.0/boost_mp11-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_mpl-1.91.0/boost_mpl-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_optional-1.91.0/boost_optional-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_predef-1.91.0/boost_predef-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_preprocessor-1.91.0/boost_preprocessor-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_scope-1.91.0/boost_scope-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_smart_ptr-1.91.0/boost_smart_ptr-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_system-1.91.0/boost_system-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_throw_exception-1.91.0/boost_throw_exception-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_tuple-1.91.0/boost_tuple-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_type_traits-1.91.0/boost_type_traits-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_typeof-1.91.0/boost_typeof-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_utility-1.91.0/boost_utility-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_variant2-1.91.0/boost_variant2-targets.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-config-version.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-config.cmake C$:/msys64/ucrt64/lib/cmake/boost_winapi-1.91.0/boost_winapi-targets.cmake C$:/msys64/ucrt64/share/cmake/Modules/BasicConfigVersion-SameMajorVersion.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/CMakeCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCXXInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCheckCompilerFlagCommonPatterns.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeCommonLanguageInclude.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeFindDependencyMacro.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeGenericSystem.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeInitializeConfigs.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeLanguageInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakePackageConfigHelpers.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeRCInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/CMakeSystemSpecificInitialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPack.cmake C$:/msys64/ucrt64/share/cmake/Modules/CPackComponent.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/CheckCXXSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/CMakeCommonCompilerMacros.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Compiler/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/ExternalProject/shared_internal_commands.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent.cmake C$:/msys64/ucrt64/share/cmake/Modules/FetchContent/CMakeLists.cmake.in C$:/msys64/ucrt64/share/cmake/Modules/FindBoost.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindGit.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindOpenSSL.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageHandleStandardArgs.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPackageMessage.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindPkgConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/FindSQLite3.cmake C$:/msys64/ucrt64/share/cmake/Modules/GNUInstallDirs.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCXXLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CMakeCommonLinkerInformation.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckCompilerFlag.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckFlagCommonConfig.cmake C$:/msys64/ucrt64/share/cmake/Modules/Internal/CheckSourceCompiles.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Linker/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-C.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX-ABI.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU-CXX.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-GNU.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-Initialize.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows-windres.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/Windows.cmake C$:/msys64/ucrt64/share/cmake/Modules/Platform/WindowsPaths.cmake C$:/msys64/ucrt64/share/cmake/Modules/WriteBasicConfigVersionFile.cmake C$:/msys64/ucrt64/share/cmake/Templates/CPackConfig.cmake.in CMakeCache.txt CMakeFiles/4.3.3/CMakeCCompiler.cmake CMakeFiles/4.3.3/CMakeCXXCompiler.cmake CMakeFiles/4.3.3/CMakeRCCompiler.cmake CMakeFiles/4.3.3/CMakeSystem.cmake _deps/fmt-src/CMakeLists.txt _deps/fmt-src/support/cmake/JoinPaths.cmake _deps/ftxui-src/CMakeLists.txt _deps/ftxui-src/cmake/ftxui-config.cmake.in _deps/ftxui-src/cmake/ftxui_benchmark.cmake _deps/ftxui-src/cmake/ftxui_coverage.cmake _deps/ftxui-src/cmake/ftxui_export.cmake _deps/ftxui-src/cmake/ftxui_fuzzer.cmake _deps/ftxui-src/cmake/ftxui_install.cmake _deps/ftxui-src/cmake/ftxui_message.cmake _deps/ftxui-src/cmake/ftxui_modules.cmake _deps/ftxui-src/cmake/ftxui_package.cmake _deps/ftxui-src/cmake/ftxui_set_options.cmake _deps/ftxui-src/cmake/ftxui_test.cmake _deps/ftxui-src/cmake/iwyu.cmake _deps/ftxui-src/doc/CMakeLists.txt _deps/ftxui-src/examples/CMakeLists.txt _deps/ftxui-src/ftxui.pc.in _deps/md4c-src/CMakeLists.txt _deps/md4c-src/md2html/CMakeLists.txt _deps/md4c-src/src/CMakeLists.txt _deps/md4c-src/src/md4c-html.pc.in _deps/md4c-src/src/md4c.pc.in: phony
 
 
 #############################################

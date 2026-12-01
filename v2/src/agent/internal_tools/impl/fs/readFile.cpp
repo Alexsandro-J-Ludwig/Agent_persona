@@ -16,7 +16,10 @@ ToolResult InternalTools::readFile(const std::string &arguments)
     {
         const auto args = json::parse(arguments);
 
-        const fs::path filePath = args.at("filePath").get<std::string>();
+        const fs::path requestedPath = args.at("filePath").get<std::string>();
+        const fs::path filePath = requestedPath.is_absolute()
+                                      ? requestedPath
+                                      : Definitions::ensure_workspace() / requestedPath;
 
         const int init = args.value("init", 0);
         const int ends = args.value("ends", 0);
@@ -50,33 +53,33 @@ ToolResult InternalTools::readFile(const std::string &arguments)
         int currentLine = 1;
         int totalLines = 0;
         bool truncated = false;
+        int nextInit = 0;
 
         // Le todo o arquivo informado no caminho
         while (std::getline(file, line))
         {
             ++totalLines;
 
-            if (currentLine > end)
+            if (currentLine >= start && currentLine <= end && !truncated)
             {
-                ++currentLine;
-                break;
-            }
-
-            if (currentLine >= start)
-            {
-                if (code.size() + line.size() + 1 > MAX_BYTES)
+                const std::string numberedLine = std::to_string(currentLine) + ": " + line + "\n";
+                if (code.size() + numberedLine.size() > MAX_BYTES)
                 {
                     truncated = true;
-                    break;
+                    nextInit = currentLine;
                 }
-
-                code += std::to_string(currentLine) + ": " + line + "\n";
+                else
+                    code += numberedLine;
             }
 
             ++currentLine;
         }
 
-        std::string header = "// total_lines=" + std::to_string(totalLines) + (truncated ? ", truncated: use init para continuar" : "") + "\n";
+        std::string header = "// total_lines=" + std::to_string(totalLines) +
+                             ", truncated=" + (truncated ? "true" : "false");
+        if (truncated)
+            header += ", next_init=" + std::to_string(nextInit);
+        header += "\n";
 
         return {true, header + code, ""};
     }

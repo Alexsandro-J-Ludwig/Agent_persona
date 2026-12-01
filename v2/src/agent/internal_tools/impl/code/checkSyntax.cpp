@@ -1,6 +1,8 @@
 
 #include "internalTools.h"
 #include "definitions.h"
+#include "compilerProcess.h"
+#include <boost/filesystem.hpp>
 
 #include <boost/process/v1.hpp>
 
@@ -19,60 +21,15 @@ namespace bp = boost::process::v1;
 
 namespace
 {
-    struct ProcessResult
-    {
-        int exitCode = -1;
-        std::string output;
-        std::string error;
-        bool executed = false;
-    };
+    using ProcessResult = CompilerProcess::Result;
 
-    // Executa um programa sem depender do shell.
+    // ====== EXECUÇÃO COM SAÍDA LIMITADA E SEM INTERPRETADOR DE COMANDOS ======
     static ProcessResult runProcess(
         const std::string &executable,
         const std::vector<std::string> &arguments)
     {
-        ProcessResult result;
-
-        try
-        {
-            bp::ipstream stdoutStream;
-            bp::ipstream stderrStream;
-
-            bp::child process(
-                executable,
-                bp::args(arguments),
-                bp::std_out > stdoutStream,
-                bp::std_err > stderrStream);
-
-            std::thread stdoutReader([&]()
-                                     {
-                std::ostringstream buffer;
-                buffer << stdoutStream.rdbuf();
-                result.output = buffer.str(); });
-
-            std::thread stderrReader([&]()
-                                     {
-                std::ostringstream buffer;
-                buffer << stderrStream.rdbuf();
-                result.error = buffer.str(); });
-
-            process.wait();
-
-            result.exitCode = process.exit_code();
-            result.executed = true;
-
-            stdoutReader.join();
-            stderrReader.join();
-        }
-        catch (const std::exception &e)
-        {
-            result.error = e.what();
-        }
-
-        return result;
+        return CompilerProcess::run(executable, arguments);
     }
-
     // Localiza executáveis no PATH.
     static std::string findExecutable(
         const std::vector<std::string> &candidates)
@@ -91,13 +48,9 @@ namespace
     // Cria diretório temporário para arquivos intermediários.
     static fs::path createTempDirectory()
     {
-        static std::atomic_uint64_t counter{0};
-
-        const auto id = counter.fetch_add(1);
-
         const fs::path directory =
             fs::temp_directory_path() /
-            ("IncubeAgent_Syntax_" + std::to_string(id));
+            boost::filesystem::unique_path("IncubeAgent_Syntax_%%%%-%%%%-%%%%").string();
 
         fs::create_directories(directory);
 
@@ -153,16 +106,16 @@ namespace
 
         const std::string compiler = findExecutable(
             isC
-                ? std::vector<std::string>{"clang"}
-                : std::vector<std::string>{"clang++"});
+                ? std::vector<std::string>{"gcc", "clang"}
+                : std::vector<std::string>{"g++", "clang++"});
 
         if (compiler.empty())
         {
             return {
                 -1, "",
                 isC
-                    ? "Compilador Clang para C não encontrado."
-                    : "Compilador Clang++ não encontrado.",
+                    ? "Compilador GCC/Clang para C não encontrado no PATH."
+                    : "Compilador G++/Clang++ não encontrado no PATH.",
                 false};
         }
 
@@ -183,7 +136,7 @@ namespace
         return runProcess(compiler, args);
     }
 
-    // Python: análise sintática e semântica de tipos.
+    // Python: análise sintática sem executar o programa.
     static ProcessResult analyzePython(const fs::path &file)
     {
         const std::string python = findExecutable({"python3", "python"});
@@ -193,7 +146,7 @@ namespace
 
         return runProcess(
             python,
-            {"-m", "py_compile", fs::absolute(file).string()});
+            {"-c", "import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_bytes(),str(p),'exec')", fs::absolute(file).string()});
     }
 
     // Java
@@ -250,7 +203,7 @@ namespace
 
             const auto result = runProcess(
                 compiler,
-                {"--emit=metadata",
+                {"--edition=2021", "--crate-name", "incube_program", "--emit=metadata",
                  "-o",
                  output.string(),
                  fs::absolute(file).string()});
@@ -439,7 +392,7 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
             relativePath.has_root_name() || relativePath.has_root_directory())
             return {false, "", "Informe um caminho relativo à workspace."};
 
-        const fs::path workspace = Definitions::ensure_dev_workspace();
+        const fs::path workspace = fs::canonical(Definitions::ensure_workspace());
         const fs::path file = fs::weakly_canonical(workspace / relativePath);
         const fs::path rel = file.lexically_relative(workspace);
 
@@ -485,7 +438,8 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
 
         // Mapeamento do resultado.
         const char *status =
-            !result.executed       ? "tool_unavailable"
+            result.timedOut         ? "timeout"
+            : !result.executed     ? "tool_unavailable"
             : result.exitCode != 0 ? "syntax_error"
                                    : "success";
 
@@ -496,7 +450,7 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
             {"exitCode", result.exitCode},
             {"stdout", result.output},
             {"stderr", result.error},
-            {"truncated", false}};
+            {"truncated", result.truncated}};
 
         return {success, report.dump(2), success ? "" : std::string("status: ") + status};
     }

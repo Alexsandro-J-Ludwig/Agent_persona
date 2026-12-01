@@ -8,6 +8,7 @@
 /*
 Declaração de uso dos modelos, atual configuração:
     - Agent: vai realizar todas as tarefas que não exigem raciocinio pesado.
+    - Coder: especialista em programação, depuração e revisão de código.
     - Think: especialista para criação de tarefas que envovlem multiplas etapas ou pensamento complexo.
     - Voice: modelo de conversão de texto para voz
 
@@ -24,6 +25,7 @@ enum class ModelBackend
 enum class ModelRole : std::size_t
 {
     Agent,
+    Coder,
     Think,
     TTS,
 

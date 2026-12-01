@@ -45,6 +45,11 @@ bool InternalTools::isToolActive(std::string_view tool) const
     if (disabledTools_.count(std::string(tool)))
         return false;
 
+    // Ferramentas iniciais não precisam pertencer a um grupo habilitado.
+    for (const auto &schema : ToolSchemas::initial())
+        if (schema.at("function").at("name").get<std::string>() == tool)
+            return true;
+
     for (const auto &g : ToolSchemas::groups())
         if (activeGroups_.count(g.name))
             for (const auto &t : g.tools)
@@ -56,7 +61,10 @@ bool InternalTools::isToolActive(std::string_view tool) const
 
 json InternalTools::getSchema() const
 {
-    json schema = ToolSchemas::initial();
+    json schema = json::array();
+    for (const auto &tool : ToolSchemas::initial())
+        if (isToolActive(tool.at("function").at("name").get<std::string>()))
+            schema.push_back(tool);
 
     std::unordered_set<std::string> active;
     {
@@ -95,52 +103,6 @@ void InternalTools::setToolEnabled(const std::string &tool, bool enabled)
         disabledTools_.insert(tool);
 }
 
-ToolResult InternalTools::listToolGroup(const std::string &arguments)
-{
-    try
-    {
-        const auto args = json::parse(arguments);
-
-        if (!args.contains("group"))
-        {
-            std::lock_guard lock(groupsMtx_);
-            std::string out;
-            for (const auto &g : ToolSchemas::groups())
-                out += g.name + (activeGroups_.count(g.name) ? " [active]" : "") +
-                       ": " + g.description + "\n";
-            return {true, out, ""};
-        }
-
-        const std::string group = args.at("group").get<std::string>();
-
-        for (const auto &g : ToolSchemas::groups())
-        {
-            if (g.name != group)
-                continue;
-
-            {
-                std::lock_guard lock(groupsMtx_);
-                activeGroups_.insert(group);
-            }
-
-            std::string names;
-            for (const auto &t : g.tools)
-            {
-                if (!names.empty())
-                    names += ", ";
-                names += t.at("function").at("name").get<std::string>();
-            }
-            return {true, "Group enabled: " + group + ". Tools: " + names, ""};
-        }
-
-        return {false, "", "Unknown group: " + group + ". Call listToolGroup without arguments to see the available groups."};
-    }
-    catch (const json::exception &e)
-    {
-        return {false, "", std::string("Invalid arguments: ") + e.what()};
-    }
-}
-
 std::future<ToolResult> InternalTools::execute(
     ToolCaller caller,
     std::string_view name,
@@ -164,6 +126,32 @@ std::future<ToolResult> InternalTools::execute(
              args = arguments, toolName = std::string(tool.name)]() -> ToolResult
             {
                 ToolResult result = (this->*handler)(args);
+
+                // ====== CÓDIGO SALVO NÃO É CONSIDERADO PRONTO SEM VALIDAÇÃO ======
+                if (result.success && (toolName == "writeFile" || toolName == "editFile" || toolName == "editSection"))
+                {
+                    const auto data = json::parse(args);
+                    std::string path;
+                    if (toolName == "writeFile")
+                    {
+                        auto extension = data.at("extension").get<std::string>();
+                        if (!extension.empty() && extension.front() == '.')
+                            extension.erase(0, 1);
+                        std::transform(extension.begin(), extension.end(), extension.begin(),
+                                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                        path = data.at("fileName").get<std::string>() + "." + extension;
+                    }
+                    else
+                        path = data.at("filePath").get<std::string>();
+
+                    auto validation = validateCodeFile(path);
+                    result.output += "\n" + validation.output;
+                    if (!validation.success)
+                    {
+                        result.success = false;
+                        result.error = "Arquivo salvo, mas NÃO validado/compilado. Corrija usando edição, não recrie o arquivo. " + validation.error;
+                    }
+                }
 
                 if (!result.success && isArgumentError(result.error))
                 {

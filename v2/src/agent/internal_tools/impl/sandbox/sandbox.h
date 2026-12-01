@@ -34,6 +34,7 @@ namespace Sandbox
         std::string output;        // stdout do programa
         std::string programStderr; // stderr do programa (ou do compilador)
         std::string platformError; // falhas da plataforma (sandbox, spawn, etc.)
+        std::string error;
     };
     // Executa um arquivo dentro de uma sandbox isolada.
     // A implementação concreta é selecionada conforme o sistema operacional.
