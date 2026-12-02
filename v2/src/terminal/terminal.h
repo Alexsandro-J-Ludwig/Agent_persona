@@ -79,6 +79,9 @@ public:
     void finishResearch(MessageId id);
 
 private:
+    // Requires chat_mutex. Close a consecutive run before adding another message.
+    void finishToolGroupLocked();
+
     // ---- Construção da UI ----
     ftxui::Component initDisplay();
     ftxui::Component displayInput(SubmitCallback onSubmit);

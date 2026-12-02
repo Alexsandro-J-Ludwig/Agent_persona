@@ -1,4 +1,5 @@
 #include "internalTools.h"
+#include "definitions.h"
 
 ToolResult InternalTools::listDirectory(const std::string &arguments)
 {
@@ -19,8 +20,11 @@ ToolResult InternalTools::listDirectory(const std::string &arguments)
 
         std::error_code ec;
 
+        const fs::path requestedPath = fs::u8path(pathStr);
         const fs::path target = fs::weakly_canonical(
-            fs::u8path(pathStr), ec);
+            requestedPath.is_absolute() ? requestedPath
+                                       : Definitions::ensure_workspace() / requestedPath,
+            ec);
 
         if (ec)
             return {false, "", ec.message()};
@@ -80,7 +84,9 @@ ToolResult InternalTools::listDirectory(const std::string &arguments)
             }
         }
 
-        std::string header = "entries=" + std::to_string(returned) +
+        const auto utf8Path = target.generic_u8string();
+        std::string header = "path=" + std::string(reinterpret_cast<const char *>(utf8Path.data()), utf8Path.size()) +
+                             "\nentries=" + std::to_string(returned) +
                              " truncated=" + (truncated ? "true" : "false");
         if (truncated)
             header += " next_offset=" + std::to_string(index);

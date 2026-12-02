@@ -113,8 +113,8 @@ std::string Orquestrador::run(
         {
             manager.addHistory(
                 "system",
-                "Limite de rounds atingido. Você não poderá chamar "
-                "novas ferramentas nesta requisição.");
+                "The tool round limit has been reached. You cannot call "
+                "additional tools in this request. Report actual results and pending work.");
         }
 
         manager.alterSystemHistory(role, thinking, toolsAllowed);
@@ -184,7 +184,7 @@ std::string Orquestrador::run(
             {
                 std::string output = r.success
                                          ? r.output
-                                         : "Falha ao executar a ferramenta: " +
+                                         : "Tool execution failed: " +
                                                r.error + "\n" + r.output;
 
                 constexpr std::string_view transferTag = "#TRANSFER# ";

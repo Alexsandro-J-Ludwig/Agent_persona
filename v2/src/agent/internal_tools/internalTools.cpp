@@ -138,7 +138,8 @@ std::future<ToolResult> InternalTools::execute(
                         if (!extension.empty() && extension.front() == '.')
                             extension.erase(0, 1);
                         std::transform(extension.begin(), extension.end(), extension.begin(),
-                                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                                       [](unsigned char c)
+                                       { return static_cast<char>(std::tolower(c)); });
                         path = data.at("fileName").get<std::string>() + "." + extension;
                     }
                     else
