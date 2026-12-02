@@ -85,9 +85,12 @@ ToolResult InternalTools::deleteFile(const std::string &arguments)
 
         const bool isDirectory = fs::is_directory(canonicalTarget);
 
+        if (isDirectory && !recursive && !fs::is_empty(canonicalTarget))
+            return {false, "", "Directory is not empty. Confirm its deletion with the user, then use recursive=true."};
+
         std::uintmax_t removedCount = 0;
 
-        if (isDirectory)
+        if (isDirectory && recursive)
         {
             removedCount = fs::remove_all(canonicalTarget);
         }

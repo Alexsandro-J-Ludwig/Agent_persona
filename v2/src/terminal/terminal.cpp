@@ -5,6 +5,8 @@
 #include <iostream>
 #include <cmath>
 #include <numbers>
+#include <memory>
+#include <ftxui/component/component_options.hpp>
 #include <ftxui/dom/canvas.hpp>
 
 using namespace ftxui;
@@ -98,6 +100,7 @@ MessageId TerminalDisplay::addMessage(
     {
         std::lock_guard<std::mutex> lock(chat_mutex);
 
+        finishToolGroupLocked();
         id = ++nextId;
 
         ChatMessage entry;
@@ -180,22 +183,19 @@ void TerminalDisplay::appendToolResult(
     const std::string &output,
     const std::string &error)
 {
-    MessageId id;
-    std::size_t index;
-
     {
         std::lock_guard<std::mutex> lock(chat_mutex);
 
-        // Cria o agrupador apenas na primeira chamada.
+        // Only adjacent tool results share an entry. addMessage closes the run.
         if (!toolGroupMessage)
         {
-            id = ++nextId;
+            const MessageId id = ++nextId;
 
             ChatMessage entry;
             entry.id = id;
             entry.role = "Tools";
             entry.message = "";
-            entry.label = "Tools";
+            entry.label = name;
 
             messages.push_back(std::move(entry));
             pendingUiMessages.push_back(id);
@@ -203,52 +203,7 @@ void TerminalDisplay::appendToolResult(
             toolGroupMessage = id;
             toolCount = 0;
         }
-        else
-        {
-            id = *toolGroupMessage;
-        }
-
-        index = ++toolCount;
-    }
-
-    // A formatação pertence ao TerminalDisplay.
-    std::string entry;
-
-    entry += "\n\n";
-    entry += "**(" + std::to_string(index) + ") " + name + "**";
-    entry += (success ? " [OK]\n\n" : " [ERRO]\n\n");
-
-    if (!output.empty())
-    {
-        entry += "**Saída:**\n\n";
-        entry += output;
-        entry += "\n\n";
-    }
-
-    if (!success && !error.empty())
-    {
-        entry += "**Erro:**\n\n";
-        entry += error;
-        entry += "\n\n";
-    }
-
-    if (success && output.empty())
-        entry += "Sem saída retornada.\n\n";
-
-    // Reutiliza o mesmo MessageId para todas as ferramentas.
-    appendChunk(id, entry);
-}
-
-void TerminalDisplay::finishToolGroup()
-{
-    {
-        std::lock_guard<std::mutex> lock(chat_mutex);
-
-        if (!toolGroupMessage)
-            return;
-
         const MessageId id = *toolGroupMessage;
-
         auto it = std::find_if(
             messages.begin(),
             messages.end(),
@@ -257,16 +212,56 @@ void TerminalDisplay::finishToolGroup()
                 return entry.id == id;
             });
 
-        if (it != messages.end() && !it->finished)
-        {
-            it->markdown.finish();
-            it->finished = true;
-        }
+        if (it == messages.end())
+            return;
 
-        toolGroupMessage.reset();
-        toolCount = 0;
+        const auto index = ++toolCount;
+        if (index > 1)
+            it->label = "Tool (" + std::to_string(index) + ")";
+
+        std::string entry = "\n\n**(" + std::to_string(index) + ") " + name + "**";
+        entry += success ? " [OK]\n\n" : " [ERRO]\n\n";
+        if (!output.empty())
+        {
+            entry += "**Saída:**\n\n" + output + "\n\n";
+        }
+        if (!error.empty())
+            entry += (success ? "**Aviso:**\n\n" : "**Erro:**\n\n") + error + "\n\n";
+        if (success && output.empty())
+            entry += "Sem saída retornada.\n\n";
+
+        // Append under the same lock so a user message cannot close the group
+        // between choosing it and recording the result.
+        it->message += entry;
+        it->markdown.append(entry);
     }
 
+    screen.PostEvent(Event::Custom);
+}
+
+void TerminalDisplay::finishToolGroupLocked()
+{
+    if (!toolGroupMessage)
+        return;
+
+    const auto id = *toolGroupMessage;
+    auto it = std::find_if(messages.begin(), messages.end(),
+                           [id](const ChatMessage &entry) { return entry.id == id; });
+    if (it != messages.end() && !it->finished)
+    {
+        it->markdown.finish();
+        it->finished = true;
+    }
+    toolGroupMessage.reset();
+    toolCount = 0;
+}
+
+void TerminalDisplay::finishToolGroup()
+{
+    {
+        std::lock_guard<std::mutex> lock(chat_mutex);
+        finishToolGroupLocked();
+    }
     screen.PostEvent(Event::Custom);
 }
 
@@ -358,6 +353,7 @@ MessageId TerminalDisplay::beginResearch()
     {
         std::lock_guard<std::mutex> lock(chat_mutex);
 
+        finishToolGroupLocked();
         id = ++nextId;
 
         ChatMessage entry;
@@ -625,7 +621,6 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
         [messageList, renderMessage, this](MessageId id)
     {
         std::string role;
-        std::string label;
 
         {
             std::lock_guard<std::mutex> lock(chat_mutex);
@@ -642,7 +637,6 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
                 return;
 
             role = it->role;
-            label = it->label;
         }
 
         if (role == "Research")
@@ -651,23 +645,42 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
         const bool isThinking = role == "Thinking";
         const bool isTools = role == "Tools";
 
-        if (isThinking || isTools)
+        if (isThinking)
         {
-            if (label.empty())
-                label = isThinking ? "Pensamento" : "Tools";
+            auto body = Renderer([renderMessage, id]
+                                 { return renderMessage(id, true, false) | color(Color::RGB(170, 170, 190)); });
+            messageList->Add(Collapsible("Think", body));
+            return;
+        }
 
-            auto body = Renderer(
-                [renderMessage, id, isThinking]
+        if (isTools)
+        {
+            auto expanded = std::make_shared<bool>(false);
+            CheckboxOption option;
+            option.transform = [this, id, expanded](EntryState state)
+            {
+                std::string title;
                 {
-                    Element e = renderMessage(id, isThinking, false);
+                    std::lock_guard<std::mutex> lock(chat_mutex);
+                    const auto it = std::find_if(messages.begin(), messages.end(),
+                                                 [id](const ChatMessage &entry) { return entry.id == id; });
+                    if (it != messages.end())
+                        title = it->label;
+                }
+                auto heading = text(title);
+                if (state.active)
+                    heading = heading | bold;
+                if (state.focused)
+                    heading = heading | inverted;
+                return hbox({text(state.state ? "▼ " : "▶ "), heading});
+            };
 
-                    if (isThinking)
-                        e = e | color(Color::RGB(170, 170, 190));
-
-                    return e;
-                });
-
-            messageList->Add(Collapsible(label, body));
+            auto body = Renderer([renderMessage, id]
+                                 { return renderMessage(id, false, false); });
+            messageList->Add(Container::Vertical({
+                Checkbox("", expanded.get(), option),
+                Maybe(body, expanded.get()),
+            }));
             return;
         }
 

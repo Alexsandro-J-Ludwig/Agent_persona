@@ -1,11 +1,35 @@
 #include "historyManager.h"
 #include "src/configs/contextconfig.h"
 #include "../internal_tools/internalTools.h"
+#include "../internal_tools/definitions.h"
+
+namespace
+{
+    std::string runtimeContext()
+    {
+#ifdef _WIN32
+        constexpr const char *os = "Windows";
+#elif defined(__APPLE__)
+        constexpr const char *os = "macOS";
+#else
+        constexpr const char *os = "Linux";
+#endif
+        const auto workspace = std::filesystem::absolute(
+                                   Definitions::get_workspace_path())
+                                   .lexically_normal().generic_u8string();
+        return std::format(
+            "\n[RUNTIME CONTEXT]\nHost operating system: {}\nWorkspace: {}\n"
+            "Tools execute on this host; a remote inference server does not change their filesystem.\n"
+            "Absolute external paths are supported by filesystem_read. Workspace restrictions belong to write/build/run operations.\n"
+            "Do not invent a different workspace or deny access without attempting the relevant read tool.\n",
+            os, std::string(reinterpret_cast<const char *>(workspace.data()), workspace.size()));
+    }
+}
 
 void HistoryManager::createHistory(
     ModelRole role, bool thinking)
 {
-    const std::string systemPrompt = properties.getSystemPrompt(role, thinking);
+    const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
     history.clear();
 
@@ -23,7 +47,8 @@ void HistoryManager::alterSystemHistory(
 
     history[0]["content"] =
         properties.getSystemPrompt(role, thinking, toolsEnabled) +
-        std::format("\n[DATA HOJE] {:%Y-%m-%d}", hoje);
+        runtimeContext() +
+        std::format("\n[CURRENT DATE UTC] {:%Y-%m-%d}", hoje);
 }
 
 void HistoryManager::audioIsActive(bool audio)

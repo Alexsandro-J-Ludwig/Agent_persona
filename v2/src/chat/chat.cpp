@@ -310,6 +310,7 @@ auto onThink = [&](const std::string &chunk)
         if (chunk.find_first_not_of(" \t\r\n") == std::string::npos)
             return;
 
+        flushOutput();
         if (current)
         {
             terminal.finishMessage(*current);
@@ -326,6 +327,7 @@ auto onTool = [&](
     const std::string &name,
     const ToolResult &result)
 {
+    flushOutput();
     if (current)
     {
         terminal.finishMessage(*current);
