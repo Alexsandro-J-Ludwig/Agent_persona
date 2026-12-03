@@ -158,11 +158,12 @@ void HistoryManager::compressor()
         history.begin() + 1,
         history.end());
 
-    history.push_back({{"role", "system"},
-                       {"content", summary.output}});
+    // ------ Keep the conversation recap outside the initial system message. ------
+    history.push_back({{"role", "user"},
+                       {"content", "Conversation recap (historical context):\n" + summary.output}});
 
     std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
-              << "[History] Role: system\n"
+              << "[History] Role: user\n"
               << "[History] Content: " << summary.output << '\n'
               << "============================================\n"
               << std::flush;

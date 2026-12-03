@@ -1,5 +1,8 @@
 #include "agentOrchestrator.h"
 #include <stdexcept>
+// ------ BEGIN response recovery dependency ------
+#include "responseRecovery.h"
+// ------ END response recovery dependency ------
 
 Orquestrador::Orquestrador()
     : router(tools),
@@ -101,6 +104,10 @@ std::string Orquestrador::run(
         manager.addHistory("user", prompt);
 
     ChatResult response;
+    // ------ BEGIN request-scoped recovery state ------
+    int recoveries = 0;
+    nlohmann::json executedTools = nlohmann::json::array();
+    // ------ END request-scoped recovery state ------
 
     for (int round = 0;; round++)
     {
@@ -112,7 +119,7 @@ std::string Orquestrador::run(
         if (round == Config::Properties::max_rounds)
         {
             manager.addHistory(
-                "system",
+                "user",
                 "The tool round limit has been reached. You cannot call "
                 "additional tools in this request. Report actual results and pending work.");
         }
@@ -175,13 +182,84 @@ std::string Orquestrador::run(
             "",
             response.think);
 
-        if (response.toolCalls.empty() || !toolsAllowed)
+        if (response.toolCalls.empty())
+        {
+            if (ResponseRecovery::canRecover(recoveries, toolsAllowed) && !response.response.empty())
+            {
+                try
+                {
+                    const auto verification = tools.execute(
+                                                       ToolCaller::System, "verifyResponse",
+                                                       nlohmann::json{{"request", prompt},
+                                                                      {"response", response.response},
+                                                                      {"executed_tools", executedTools}}
+                                                           .dump())
+                                                  .get();
+                    if (!verification.success)
+                        std::cerr << "[RECOVERY] verification failed: " << verification.error << '\n';
+                    else
+                    {
+                        const auto decision =
+                            ResponseRecovery::parseDecision(verification.output);
+                        if (decision.at("reprocess").get<bool>())
+                        {
+                            ++recoveries;
+                            std::cerr << "[RECOVERY] retry=" << recoveries
+                                      << " reason=" << decision.at("reason").get<std::string>() << '\n';
+                            // ------ Resume through a user follow-up; system must remain first. ------
+                            manager.addHistory("user",
+                                               "You announced an action, then ended your reply without taking it. "
+                                               "Stop repeating the plan. Take the next concrete step on the original "
+                                               "user task by calling the appropriate tool now. "
+                                               "Inspect existing tool results first; do not repeat completed actions. "
+                                               "Do not bypass permissions or confirmations. If blocked or information "
+                                               "is missing, explain the limitation instead of promising execution.\n\n"
+                                               "Previous response:\n" + response.response);
+                            continue;
+                        }
+                        // ------ BEGIN expose the verifier's negative decision ------
+                        std::cerr << "[RECOVERY] no pending tool call reason="
+                                  << decision.at("reason").get<std::string>() << '\n';
+                        // ------ END expose the verifier's negative decision ------
+                    }
+                }
+                catch (const std::exception &e)
+                {
+                    std::cerr << "[RECOVERY] verification error: " << e.what() << '\n';
+                }
+            }
+            else if (recoveries >= ResponseRecovery::maxRecoveries)
+                std::cerr << "[RECOVERY] retry limit reached\n";
             break;
+        }
+        if (!toolsAllowed)
+            break;
+
+        nlohmann::json batch =
+            {{"round", round},
+             {"calls", nlohmann::json::array()},
+             {"results", nlohmann::json::array()}};
+        for (const auto &call : response.toolCalls)
+        {
+            if (!call.is_object() ||
+                !call.contains("function") ||
+                !call["function"].is_object())
+                continue; // TaskManager reports malformed calls as failures.
+            const auto &function = call["function"];
+            batch["calls"].push_back({{"name", function.value("name", nlohmann::json())},
+                                      {"arguments", ResponseRecovery::summarizeArguments(
+                                                        function.value("arguments", nlohmann::json::object()))}});
+        }
+        executedTools.push_back(std::move(batch));
 
         taskManager.toolCalling(
             response.toolCalls,
             [&](const std::string &name, const ToolResult &r)
             {
+                executedTools.back()["results"].push_back({{"name", name},
+                                                           {"success", r.success},
+                                                           {"error", r.error.substr(0, 1000)}});
+
                 std::string output = r.success
                                          ? r.output
                                          : "Tool execution failed: " +

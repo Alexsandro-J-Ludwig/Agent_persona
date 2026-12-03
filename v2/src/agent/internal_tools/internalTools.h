@@ -110,13 +110,15 @@ private:
     ToolResult listFacts(const std::string &arguments);
     ToolResult editSection(const std::string &arguments);
     ToolResult modelTransfer(const std::string &arguments);
+    ToolResult verifyResponse(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 26> TOOLS =
+    inline static const std::array<ToolInfo, 27> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
           {"compressor", ToolCaller::System, &InternalTools::compressor},
           {"generate_title", ToolCaller::System, &InternalTools::generate_title},
+          {"verifyResponse", ToolCaller::System, &InternalTools::verifyResponse},
           {"calculator", ToolCaller::Model, &InternalTools::calculator},
           {"searchFiles", ToolCaller::Model, &InternalTools::searchFiles},
           {"listDirectory", ToolCaller::Model, &InternalTools::listDirectory},
