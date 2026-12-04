@@ -134,6 +134,12 @@ add_executable(agent
 
     # Terminal
     src/terminal/terminal.cpp
+    src/terminal/terminalMessages.cpp
+    src/terminal/terminalTools.cpp
+    src/terminal/terminalInput.cpp
+    src/terminal/terminalStatus.cpp
+    src/terminal/terminalResearch.cpp
+    src/terminal/terminalVoice.cpp
 
     # Markdown
     src/markdown/markdownRenderer.cpp

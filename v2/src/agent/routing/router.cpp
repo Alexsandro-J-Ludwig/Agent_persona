@@ -76,6 +76,15 @@ std::pair<bool, std::string> Router::routeDecide(const std::string &prompt)
 
         return {true, texto};
     }
+    if (prompt.find("/Coder") != std::string::npos)
+    {
+        agent.model = ModelRole::Coder;
+        agent.thinking = true;
+
+        texto.erase(0, 6);
+
+        return {true, texto};
+    }
     if (prompt.find("/audio") != std::string::npos)
     {
         agent.audio = !agent.audio;
