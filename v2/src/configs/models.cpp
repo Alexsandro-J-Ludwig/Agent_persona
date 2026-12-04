@@ -25,6 +25,7 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
           ModelRole::Agent,
           ModelBackend::LlmServer,
           1048576,
+          5024758,
           30 * MINUTE, // Depracted
       },
       {"qwen3-coder-30b:latest",

@@ -1,10 +1,25 @@
 #include "src/agent/internal_tools/internalTools.h"
+#include "src/agent/orchestrator/agentOrchestrator.h"
 #include <iostream>
 #include <set>
 #include <stdexcept>
 
-int main() {
+int main(int argc, char **argv) {
     try {
+        if (argc > 1) {
+            Orquestrador orchestrator;
+            auto role=std::string(argv[1])=="Coder"?ModelRole::Coder:ModelRole::Agent;
+            auto answer=orchestrator.run(
+                "C:\\Users\\homolog\\Downloads\\alteracao.postos.csv analise esse CSV e o recrie apenas com os 3 primeiros e 2 ultimos elementos encontrados em cada linha, estes 3 primeiros e 2 últimos elementos separados por ponto de virgula, sao, codigo_posto; responsavel; analisa; nexti1; nexti2, nao informe isso no CSV, estou informando isso apenas para que voce tenha capacidade de se orientar melhor",
+                role,false,false,{}, {},
+                [](const std::string& name,const ToolResult& result) {
+                    std::cout << "TOOL " << name << " success=" << result.success << std::endl;
+                    if (name=="writeFile" || !result.success)
+                        std::cout << "RESULT " << result.output << " ERROR " << result.error << std::endl;
+                });
+            std::cout << "FINAL " << answer << std::endl;
+            return 0;
+        }
         InternalTools tools;
         auto names=[&] {
             std::set<std::string> result;
