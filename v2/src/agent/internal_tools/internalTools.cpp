@@ -37,13 +37,24 @@ namespace
 
 bool InternalTools::isToolActive(std::string_view tool) const
 {
-    if (tool == "listToolGroup")
+    if (tool == "listToolGroup" && !Config::Properties::expose_all_tools)
         return true;
 
     std::lock_guard lock(groupsMtx_);
 
     if (disabledTools_.count(std::string(tool)))
         return false;
+
+    // ------ The experiment exposes only model schemas, never system helpers. ------
+    if (Config::Properties::expose_all_tools)
+    {
+        if (tool == "listToolGroup")
+            return false;
+        for (const auto &schema : ToolSchemas::all())
+            if (schema.at("function").at("name").get<std::string>() == tool)
+                return true;
+        return false;
+    }
 
     // Ferramentas iniciais não precisam pertencer a um grupo habilitado.
     for (const auto &schema : ToolSchemas::initial())
@@ -62,6 +73,13 @@ bool InternalTools::isToolActive(std::string_view tool) const
 json InternalTools::getSchema() const
 {
     json schema = json::array();
+    if (Config::Properties::expose_all_tools)
+    {
+        for (const auto &tool : ToolSchemas::all())
+            if (isToolActive(tool.at("function").at("name").get<std::string>()))
+                schema.push_back(tool);
+        return schema;
+    }
     for (const auto &tool : ToolSchemas::initial())
         if (isToolActive(tool.at("function").at("name").get<std::string>()))
             schema.push_back(tool);
@@ -118,7 +136,9 @@ std::future<ToolResult> InternalTools::execute(
 
         if (caller == ToolCaller::Model && !isToolActive(name))
             return readyResult({false, "",
-                                "Tool not enabled. Call listToolGroup to enable its group first."});
+                                Config::Properties::expose_all_tools
+                                    ? "Tool unavailable or explicitly disabled."
+                                    : "Tool not enabled. Call listToolGroup to enable its group first."});
 
         return std::async(
             std::launch::async,

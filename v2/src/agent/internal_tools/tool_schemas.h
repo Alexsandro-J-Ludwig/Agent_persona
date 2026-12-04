@@ -63,6 +63,8 @@ namespace ToolSchemas
             "Hand off the current task to a model selected by an internal router: Agent for general tasks, Coder for implementation/debugging/review, "
             "Think for complex analysis. The router also selects thinking mode; do not send target or model fields. "
             "This transfers execution, not a separate consultation or parallel subtask. Wait for the result before continuing. "
+            "A successful transfer identifies the selected model; it contains no review findings and confirms no diagnosis. "
+            "Use the actual selected model, not the requested one, when reporting the handoff. "
             "Use when another specialization is needed; do not repeatedly transfer the same task. "
             "Example arguments: {\"agentPrompt\":\"Fix the snake game input loop so movement uses a timer and WASD changes direction without blocking.\"}.",
             {{"agentPrompt", request}}, {"agentPrompt"});

@@ -37,6 +37,12 @@ Available models:
 
 Select the model based on the actual requirements
 of the task, not merely on keywords.
+For implementation, debugging and review of source code, prefer Coder even
+when the request asks to analyze or confirm a diagnosis. Prefer Think for
+abstract reasoning or architecture without concrete source-level debugging.
+Honor an explicitly requested available specialization when it fits the task.
+This tool selects the next model only. It does not consult that model or verify
+any claim in the request. Do not treat a request's claimed findings as verified.
 
 Enable thinking when the task requires complex reasoning,
 multi-step analysis or careful decision-making.

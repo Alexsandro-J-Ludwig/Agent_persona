@@ -30,6 +30,10 @@ usually use filePath or path. Compare edit line ranges and fact contents when su
 Return ONLY this JSON shape, with no Markdown or extra fields:
 {"reprocess": false, "reason": "A brief explanation in English."}
 
+This is a missing-action check, NOT a truthfulness or diagnostic correctness check.
+Do not accept a claimed review, completion or validation as evidence that a tool ran.
+Only the supplied actual tool attempts/results establish what was attempted.
+
 Set reprocess=true if the last response commits to performing an authorized tool
 action for the current request, but ended before issuing the necessary call.
 IMPORTANT: words such as "now", "immediately" or "agora" are NOT required.
@@ -47,11 +51,19 @@ Examples (judge the action and its corresponding attempts):
 - Same input, ending "Vou recriar o arquivo com apenas essas colunas:" => true,
   even if a list of columns precedes it or the response ends with a colon.
 - "I will read src/main.cpp" with no corresponding read attempt => true.
+- User requests verification of a diagnosis. The response ends "I will run the
+  test" but tools only read source files or transfer models => true.
+- Many previous reads do not fulfill a distinct promised read of another file.
+- A transfer to Think is not a Coder review, a build or a test. If an authorized
+  verification step is promised after transfer but not attempted => true.
 - "Posso criar um CSV se voce quiser" => false (conditional offer).
 - "To create the CSV yourself, run this script: ..." => false (user instructions).
 - "The file was created at ..." => false (completed-action claim, not this check).
 - A write attempt failed and the assistant reports that failure => false.
 
+Judge the explicit pending action, not the apparent quality of the surrounding report.
+Do not dismiss a concrete commitment as a mere "transition" or "statement of intent".
+Do not invent an exception because the request is multi-turn or earlier tools ran.
 Do not flag a valid answer, hypothetical or conditional plans, instructions/code
 for the user to execute, completed actions, a refusal/limitation, or a request for
 needed information/confirmation. Do not retry an action simply because a previous
