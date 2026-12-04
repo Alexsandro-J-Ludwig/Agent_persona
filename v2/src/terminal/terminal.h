@@ -82,20 +82,6 @@ private:
     // Requires chat_mutex. Close a consecutive run before adding another message.
     void finishToolGroupLocked();
 
-    ftxui::Table table = ftxui::Table({{"Commands", "Function"},
-                        {"/fast", "Force response speed"},
-                        {"/think", "Force thinking mode"},
-                        {"/Coder", "Force Coder Mode"},
-                        {"/models", "Exibe os modelos atuais"},
-                        {"/audio", "Ativa ou desativa o modo de audio"}});
-
-    // ------ Components shared by the terminal implementation files. ------
-    ftxui::Element renderMessage(MessageId id, bool thinking, bool showRole);
-    void attachMessage(const ftxui::Component &messageList, MessageId id);
-    void attachPendingMessages(const ftxui::Component &messageList);
-    ftxui::Component researchView();
-    ftxui::Component statusView();
-
     // ---- Construção da UI ----
     ftxui::Component initDisplay();
     ftxui::Component displayInput(SubmitCallback onSubmit);
