@@ -22,6 +22,7 @@
 #include "src/ollama/ollama.h"
 #include "src/agent/internal_tools/audio/ttsService.h"
 #include "src/configs/searxng.h"
+#include "src/agent/memory/memory.h"
 
 namespace fs = std::filesystem;
 
@@ -47,11 +48,11 @@ struct ToolInfo
     ToolResult (InternalTools::*handler)(const std::string &);
 };
 
+using json = nlohmann::json;
+
 class InternalTools
 {
 public:
-    using json = nlohmann::json;
-
     json getSchema() const;
 
     std::future<ToolResult> execute(
@@ -59,12 +60,26 @@ public:
         std::string_view name,
         const std::string &arguments);
 
+    void disableGroup(const std::string &group);
+    void setToolEnabled(const std::string &tool, bool enabled);
+
 private:
     Ollama ollama;
     TTSService tts;
     Searxng searx_;
 
-    std::string parametersOf(const std::string &toolName) const;
+    mutable std::mutex groupsMtx_;
+    std::unordered_set<std::string> disabledTools_;
+    std::unordered_set<std::string> activeGroups_;
+
+    std::mutex directoryMutex;
+    std::filesystem::path currentDirectory;
+    std::filesystem::path rootDirectory;
+
+    bool isToolActive(std::string_view tool) const;
+
+    std::string
+    parametersOf(const std::string &toolName) const;
 
     static constexpr std::size_t MAX_BYTES = Config::Properties::max_bytes;
 
@@ -75,21 +90,56 @@ private:
     ToolResult calculator(const std::string &arguments);
     ToolResult searchFiles(const std::string &arguments);
     ToolResult listDirectory(const std::string &arguments);
-    ToolResult readCode(const std::string &arguments);
+    ToolResult readFile(const std::string &arguments);
     ToolResult getUrls(const std::string &arguments);
     ToolResult getHTML(const std::string &arguments);
+    ToolResult makeDir(const std::string &arguments);
+    ToolResult writeFile(const std::string &arguments);
+    ToolResult listToolGroup(const std::string &arguments);
+    ToolResult checkSyntax(const std::string &arguments);
+    ToolResult buildCode(const std::string &arguments);
+    ToolResult validateCodeFile(const std::string &path);
+    ToolResult runCode(const std::string &arguments);
+    ToolResult generate_title(const std::string &arguments);
+    ToolResult editFile(const std::string &arguments);
+    ToolResult deleteFile(const std::string &arguments);
+    ToolResult copyFile(const std::string &arguments);
+    ToolResult rememberFact(const std::string &arguments);
+    ToolResult forgetFact(const std::string &arguments);
+    ToolResult searchFacts(const std::string &arguments);
+    ToolResult listFacts(const std::string &arguments);
+    ToolResult editSection(const std::string &arguments);
+    ToolResult modelTransfer(const std::string &arguments);
+    ToolResult verifyResponse(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 10> TOOLS =
+    inline static const std::array<ToolInfo, 27> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
           {"compressor", ToolCaller::System, &InternalTools::compressor},
+          {"generate_title", ToolCaller::System, &InternalTools::generate_title},
+          {"verifyResponse", ToolCaller::System, &InternalTools::verifyResponse},
           {"calculator", ToolCaller::Model, &InternalTools::calculator},
           {"searchFiles", ToolCaller::Model, &InternalTools::searchFiles},
           {"listDirectory", ToolCaller::Model, &InternalTools::listDirectory},
-          {"readCode", ToolCaller::Model, &InternalTools::readCode},
+          {"readFile", ToolCaller::Model, &InternalTools::readFile},
           {"getUrls", ToolCaller::Model, &InternalTools::getUrls},
-          {"getHTML", ToolCaller::Model, &InternalTools::getHTML}}};
+          {"getHTML", ToolCaller::Model, &InternalTools::getHTML},
+          {"makeDir", ToolCaller::Model, &InternalTools::makeDir},
+          {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
+          {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},
+          {"checkSyntax", ToolCaller::Model, &InternalTools::checkSyntax},
+          {"buildCode", ToolCaller::Model, &InternalTools::buildCode},
+          {"runCode", ToolCaller::Model, &InternalTools::runCode},
+          {"editFile", ToolCaller::Model, &InternalTools::editFile},
+          {"copyFile", ToolCaller::Model, &InternalTools::copyFile},
+          {"deleteFile", ToolCaller::Model, &InternalTools::deleteFile},
+          {"rememberFact", ToolCaller::Model, &InternalTools::rememberFact},
+          {"forgetFact", ToolCaller::Model, &InternalTools::forgetFact},
+          {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
+          {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
+          {"editSection", ToolCaller::Model, &InternalTools::editSection},
+          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer}}};
 };
 
 #endif

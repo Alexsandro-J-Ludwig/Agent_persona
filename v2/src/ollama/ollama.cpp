@@ -252,7 +252,7 @@ ChatResult Ollama::chatStream(
             {
                 thinking = false;
                 conversation.push_back({{"role", "user"},
-                                        {"content", "Responda diretamente, sem raciocinar."}});
+                                        {"content", "Answer directly without an extended reasoning trace. Preserve the requested response language."}});
                 continue;
             }
 
@@ -262,7 +262,7 @@ ChatResult Ollama::chatStream(
 
         conversation.push_back({{"role", "assistant"}, {"content", currentGeneration}});
         conversation.push_back({{"role", "user"},
-                                {"content", "Continue exatamente de onde parou, sem repetir o conteúdo anterior."}});
+                                {"content", "Continue exactly where you stopped without repeating previous content. Preserve the requested response language."}});
     }
 
     return {responseText, toolCalls, responseThink};

@@ -1,20 +1,25 @@
 #include "internalTools.h"
+#include "definitions.h"
 
-bool looksBinary(const fs::path &p)
+static bool looksBinary(const fs::path &p)
 {
     std::ifstream f(p, std::ios::binary);
     char buf[8192];
     f.read(buf, sizeof(buf));
-    return std::find(buf, buf + f.gcount(), '\0') != buf + f.gcount();
+    const auto n = static_cast<std::size_t>(f.gcount());
+    return std::find(buf, buf + n, '\0') != buf + n;
 }
 
-ToolResult InternalTools::readCode(const std::string &arguments)
+ToolResult InternalTools::readFile(const std::string &arguments)
 {
     try
     {
         const auto args = json::parse(arguments);
 
-        const fs::path filePath = args.at("filePath").get<std::string>();
+        const fs::path requestedPath = args.at("filePath").get<std::string>();
+        const fs::path filePath = requestedPath.is_absolute()
+                                      ? requestedPath
+                                      : Definitions::ensure_workspace() / requestedPath;
 
         const int init = args.value("init", 0);
         const int ends = args.value("ends", 0);
@@ -33,16 +38,8 @@ ToolResult InternalTools::readCode(const std::string &arguments)
             return {false, "", "File not found"};
 
         // Valida se o arquivo é um código
-        static const std::set<std::string> allowedExt = {
-            ".py", ".cpp", ".hpp", ".h", ".java", ".rs", ".c", ".cs",
-
-            // Texto e dados
-            ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml", ".toml", ".ini", ".log"
-
-        };
-
-        if (!allowedExt.count(filePath.extension().string()))
-            return {false, "", "Unsupported file type"};
+        if (!Definitions::allowedExt.contains(filePath.extension().string()))
+            return {false, "", "Tipo de arquivo não suportado"};
 
         if (looksBinary(filePath))
             return {false, "", "Binary file, not readable as text"};
@@ -56,33 +53,33 @@ ToolResult InternalTools::readCode(const std::string &arguments)
         int currentLine = 1;
         int totalLines = 0;
         bool truncated = false;
+        int nextInit = 0;
 
         // Le todo o arquivo informado no caminho
         while (std::getline(file, line))
         {
             ++totalLines;
 
-            if (currentLine > end)
+            if (currentLine >= start && currentLine <= end && !truncated)
             {
-                ++currentLine;
-                break;
-            }
-
-            if (currentLine >= start)
-            {
-                if (code.size() + line.size() + 1 > MAX_BYTES)
+                const std::string numberedLine = std::to_string(currentLine) + ": " + line + "\n";
+                if (code.size() + numberedLine.size() > MAX_BYTES)
                 {
                     truncated = true;
-                    break;
+                    nextInit = currentLine;
                 }
-
-                code += std::to_string(currentLine) + ": " + line + "\n";
+                else
+                    code += numberedLine;
             }
 
             ++currentLine;
         }
 
-        std::string header = "// total_lines=" + std::to_string(totalLines) + (truncated ? ", truncated: use init para continuar" : "") + "\n";
+        std::string header = "// total_lines=" + std::to_string(totalLines) +
+                             ", truncated=" + (truncated ? "true" : "false");
+        if (truncated)
+            header += ", next_init=" + std::to_string(nextInit);
+        header += "\n";
 
         return {true, header + code, ""};
     }

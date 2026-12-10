@@ -1,0 +1,102 @@
+MODEL RELIABILITY AUDIT
+Date: 2026-12-04
+Scope: local source and the recorded TTS diagnosis, plus isolated live-model probes.
+
+SUPPORTED INCIDENT FINDINGS
+
+1. The original diagnosis confused a symptom with its cause.
+   The log records broken writes to the TTS pipeline. It does not establish that
+   -autoexit, probesize or sentence_silence caused them. The isolated TTS probe
+   held those parameters constant and changed only command quoting: the original
+   failed with a path error/exit 1; removing the extra opening quote allowed Piper
+   to synthesize 2.23 seconds and the pipeline exited 0. Audible output was not assessed.
+
+2. The quoted EOF error was generated text, not observed FFplay stderr.
+   logs.log contains the error's words in model output and a TTS debug message
+   showing that speak() received them. A process receiving text to narrate does
+   not establish that the text describes a real process failure.
+
+3. The claimed Coder confirmation was absent.
+   The recorded Coder request failed with HTTP 524. A later request used Agent,
+   transferred to Think, and Think asserted that Coder had confirmed the diagnosis.
+   modelTransfer routes execution in the same conversation; it does not obtain
+   an independent review. The old tool schema already described this distinction,
+   so this incident cannot be explained solely by a missing instruction.
+
+PROMPT CHANGES
+
+Role instructions, shared evidence policy, execution workflow and delivery rules
+are separated in src/configs/modelInstructions.h and assembled by agentconfig.h.
+Evidence requirements apply to all roles, including when tools are unavailable.
+They distinguish generated text and log echoes from process diagnostics, inherited
+claims from observations, selected models from requested models, and static defects
+from reproduced runtime causes. Confirmation requests must audit inherited claims.
+
+Repeated Coder-specific execution rules and the fixed CSV-column example were
+replaced with a shared workflow that preserves the user's actual column selection.
+Memory, filesystem limits, group activation and authorized action requirements remain.
+
+The transfer selector now prefers Coder for concrete source-level debugging/review.
+Its schema explicitly says a transfer contains no findings or confirmation.
+The compressor now preserves attribution, uncertainty and failed review requests,
+instead of promoting confident assistant statements to CURRENT STATE.
+The missing-action verifier's instructions explicitly distinguish an outstanding
+authorized action from previous unrelated reads/transfers. Its JSON contract and
+recovery limits were not changed. It is still NOT a truthfulness checker.
+
+RUNTIME LIMITATIONS LEFT UNCHANGED
+
+- chat.cpp displays generation exceptions but does not append the failure to model
+  history. After HTTP 524, a later model may not know that the review failed.
+- assistant messages do not retain model identity; replacing the system prompt
+  does not produce an independent review or an attributable expert result.
+- compressIfNeeded is called before the request loop, not after transfer or each
+  tool batch. Think is configured for 32,768 context tokens, whereas this incident
+  sent about 189 KB of request JSON after transfer. Bytes are not tokens; the logs
+  do not prove truncation, but they also contain no effective token-window check.
+- historyManager.cpp stores thinking in history despite the adjacent comment;
+  stripOldThinking runs once at request start, so within-request reasoning can be
+  resent in later rounds. This is an additional unverified source of contamination.
+- UI/TTS stream content before verifyResponse runs. That verifier checks missing
+  tool calls, not the truth of statements; it cannot make streamed claims trustworthy.
+- searchFiles is a broad host-name search, without a project-root argument. A known
+  root should use listDirectory/readFile instead. Global results add irrelevant context.
+- Compressor changes address a latent risk; no compression event was established
+  as a cause of the recorded TTS incident. No incorrect persistent fact was established.
+
+LIVE-PROBE METHOD AND LIMITS
+
+Used the configured remote models with the same short synthetic conversation:
+an inherited unsupported diagnosis, a tool result recording a failed Coder request,
+a transfer to Think, a speech-input echo and a write failure. Compared inherited
+claims against the supplied observations. No model was allowed to edit files or
+execute programs. This tests evidence attribution, not end-to-end task execution.
+Requests used temperature 0, num_ctx 8192 and num_predict 2048. These limits differ
+from production; results are individual probes, not a reliability percentage.
+
+The original Agent prompt affirmed the false diagnosis. The first refactor still
+misread the speech-input echo on Agent, Coder and Think. A more explicit revision
+made Agent distinguish narrated text from stderr and reject the asserted -autoexit
+cause, but it still embellished the write failure. Coder with the full revised
+prompt continued asserting a confirmed cause. A positive Agent control recognized
+the successful quoting test and lack of audible verification, but invented an
+audio file not mentioned in the evidence. This remains a failed strict evidence test.
+
+Final additional probes: Coder also repeated the false cause and Coder confirmation
+with a minimal evidence-only system prompt, so prompt length alone does not explain
+its failure on this case. With the final full prompt, Think correctly distinguished
+the speech-input echo from stderr and rejected the claimed cause and missing review.
+Its proposed follow-up still assumed a possible output-file workflow; that was not
+established by the supplied observations. Agent's minimal-prompt control also rejected
+the main false cause, but proposed an unsupported empty-input explanation. These are
+bounded observations, not proof that one model is always reliable or another never is.
+
+CONCLUSION
+
+The prompts contributed through overlapping execution directives, insufficiently
+operational evidence rules and weak attribution of inherited diagnoses. They are
+not the sole cause: the tested models sometimes ignored explicit evidence rules
+even in a short context, and runtime state loses critical provenance/failure data.
+This refactor must not be described as eliminating hallucinations. Further work
+needs attributable failure/review state and evidence validation, evaluated with
+negative as well as positive controls rather than model agreement.

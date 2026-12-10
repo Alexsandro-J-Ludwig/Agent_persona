@@ -24,6 +24,7 @@ enum class ModelBackend
 enum class ModelRole : std::size_t
 {
     Agent,
+    Coder,
     Think,
     TTS,
 

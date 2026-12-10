@@ -1,5 +1,8 @@
 #include "agentOrchestrator.h"
 #include <stdexcept>
+// ------ BEGIN response recovery dependency ------
+#include "responseRecovery.h"
+// ------ END response recovery dependency ------
 
 Orquestrador::Orquestrador()
     : router(tools),
@@ -90,8 +93,6 @@ std::string Orquestrador::run(
     Ollama::ThinkCallback thinkChunk,
     ToolCallback onTool)
 {
-    const Model &model = getModel(role);
-
     // Cria o histórico conforme o modelo selecionado.
 
     if (manager.getHistory().empty())
@@ -103,19 +104,24 @@ std::string Orquestrador::run(
         manager.addHistory("user", prompt);
 
     ChatResult response;
-    nlohmann::json toolSchemas = tools.getSchema();
+    // ------ BEGIN request-scoped recovery state ------
+    int recoveries = 0;
+    nlohmann::json executedTools = nlohmann::json::array();
+    // ------ END request-scoped recovery state ------
 
     for (int round = 0;; round++)
     {
+        const Model &model = getModel(role);
+
         const bool toolsAllowed =
             round < Config::Properties::max_rounds;
 
         if (round == Config::Properties::max_rounds)
         {
             manager.addHistory(
-                "system",
-                "Limite de rounds atingido. Você não poderá chamar "
-                "novas ferramentas nesta requisição.");
+                "user",
+                "The tool round limit has been reached. You cannot call "
+                "additional tools in this request. Report actual results and pending work.");
         }
 
         manager.alterSystemHistory(role, thinking, toolsAllowed);
@@ -141,7 +147,7 @@ std::string Orquestrador::run(
         };
 
         const nlohmann::json activeTools =
-            toolsAllowed ? toolSchemas : nlohmann::json::array();
+            toolsAllowed ? tools.getSchema() : nlohmann::json::array();
 
         response = ollama.chatStream(
             model, manager.getHistory(),
@@ -176,17 +182,138 @@ std::string Orquestrador::run(
             "",
             response.think);
 
-        if (response.toolCalls.empty() || !toolsAllowed)
+        if (response.toolCalls.empty())
+        {
+            if (ResponseRecovery::canRecover(recoveries, toolsAllowed) && !response.response.empty())
+            {
+                try
+                {
+                    const auto verification = tools.execute(
+                                                       ToolCaller::System, "verifyResponse",
+                                                       nlohmann::json{{"request", prompt},
+                                                                      {"response", response.response},
+                                                                      {"executed_tools", executedTools}}
+                                                           .dump())
+                                                  .get();
+                    if (!verification.success)
+                        std::cerr << "[RECOVERY] verification failed: " << verification.error << '\n';
+                    else
+                    {
+                        const auto decision =
+                            ResponseRecovery::parseDecision(verification.output);
+                        if (decision.at("reprocess").get<bool>())
+                        {
+                            ++recoveries;
+                            std::cerr << "[RECOVERY] retry=" << recoveries
+                                      << " reason=" << decision.at("reason").get<std::string>() << '\n';
+                            // ------ Resume through a user follow-up; system must remain first. ------
+                            manager.addHistory("user",
+                                               "You announced an action, then ended your reply without taking it. "
+                                               "Stop repeating the plan. Take the next concrete step on the original "
+                                               "user task by calling the appropriate tool now. "
+                                               "Inspect existing tool results first; do not repeat completed actions. "
+                                               "Do not bypass permissions or confirmations. If blocked or information "
+                                               "is missing, explain the limitation instead of promising execution.\n\n"
+                                               "Previous response:\n" + response.response);
+                            continue;
+                        }
+                        // ------ BEGIN expose the verifier's negative decision ------
+                        std::cerr << "[RECOVERY] no pending tool call reason="
+                                  << decision.at("reason").get<std::string>() << '\n';
+                        // ------ END expose the verifier's negative decision ------
+                    }
+                }
+                catch (const std::exception &e)
+                {
+                    std::cerr << "[RECOVERY] verification error: " << e.what() << '\n';
+                }
+            }
+            else if (recoveries >= ResponseRecovery::maxRecoveries)
+                std::cerr << "[RECOVERY] retry limit reached\n";
             break;
+        }
+        if (!toolsAllowed)
+            break;
+
+        nlohmann::json batch =
+            {{"round", round},
+             {"calls", nlohmann::json::array()},
+             {"results", nlohmann::json::array()}};
+        for (const auto &call : response.toolCalls)
+        {
+            if (!call.is_object() ||
+                !call.contains("function") ||
+                !call["function"].is_object())
+                continue; // TaskManager reports malformed calls as failures.
+            const auto &function = call["function"];
+            batch["calls"].push_back({{"name", function.value("name", nlohmann::json())},
+                                      {"arguments", ResponseRecovery::summarizeArguments(
+                                                        function.value("arguments", nlohmann::json::object()))}});
+        }
+        executedTools.push_back(std::move(batch));
 
         taskManager.toolCalling(
             response.toolCalls,
             [&](const std::string &name, const ToolResult &r)
             {
+                executedTools.back()["results"].push_back({{"name", name},
+                                                           {"success", r.success},
+                                                           {"error", r.error.substr(0, 1000)}});
+
+                std::string output = r.success
+                                         ? r.output
+                                         : "Tool execution failed: " +
+                                               r.error + "\n" + r.output;
+
+                constexpr std::string_view transferTag = "#TRANSFER# ";
+
+                if (name == "modelTransfer" &&
+                    r.success &&
+                    r.output.starts_with(transferTag))
+                {
+                    try
+                    {
+                        const auto data = nlohmann::json::parse(
+                            r.output.substr(transferTag.size()));
+
+                        const auto modelName =
+                            data.at("model").get<std::string>();
+
+                        const bool newThinking =
+                            data.at("thinking").get<bool>();
+
+                        if (modelName != "Think" &&
+                            modelName != "Coder" &&
+                            modelName != "Agent")
+                        {
+                            throw std::runtime_error("Modelo inválido");
+                        }
+
+                        role = (modelName == "Think")   ? ModelRole::Think
+                               : (modelName == "Coder") ? ModelRole::Coder
+                                                        : ModelRole::Agent;
+
+                        thinking = newThinking;
+
+                        output = "Model transfer completed successfully. "
+                                 "Selected model: " +
+                                 modelName +
+                                 ". Continue executing the current task.";
+
+                        std::cerr << "[TRANSFER] Model: " << modelName
+                                  << " | Thinking: " << std::boolalpha
+                                  << thinking << '\n';
+                    }
+                    catch (const std::exception &e)
+                    {
+                        output = "Model transfer failed: " +
+                                 std::string(e.what());
+                    }
+                }
+
                 manager.addHistory(
                     "tool",
-                    r.success ? r.output
-                              : "Falha ao executar a ferramenta: " + r.error,
+                    output,
                     Ollama::json::array(),
                     name);
 
@@ -211,4 +338,9 @@ void Orquestrador::setAudioEnabled(bool enabled)
 void Orquestrador::setSpeechCallback(Speach::Speaker callback)
 {
     speech.setPhraseCallback(std::move(callback));
+}
+
+void Orquestrador::setToolEnabled(const std::string &name, bool enabled)
+{
+    tools.setToolEnabled(name, enabled);
 }
