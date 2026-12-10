@@ -3,11 +3,11 @@
 ToolResult InternalTools::compressor(
     const std::string &arguments)
 {
-    Ollama::json history;
+    Llama::json history;
 
     try
     {
-        history = Ollama::json::parse(arguments);
+        history = Llama::json::parse(arguments);
 
         if (!history.is_array())
         {
@@ -17,7 +17,7 @@ ToolResult InternalTools::compressor(
                 "O histórico precisa ser um array JSON."};
         }
     }
-    catch (const Ollama::json::exception &e)
+    catch (const Llama::json::exception &e)
     {
         return {
             false,
@@ -69,7 +69,7 @@ UNCERTAINTY AND MISSING INFORMATION
 {}
 </history>
 )",
-                                     history.dump(2, ' ', false, Ollama::json::error_handler_t::replace));
+                                     history.dump(2, ' ', false, Llama::json::error_handler_t::replace));
 
     constexpr int maxAttempts = 3;
 
@@ -79,13 +79,13 @@ UNCERTAINTY AND MISSING INFORMATION
     {
         try
         {
-            auto response = ollama.generate(
+            auto response = llama.generate(
                 getModel(ModelRole::Agent),
                 system,
                 false);
 
             std::string summary =
-                response.at("response").get<std::string>();
+                Llama::content(response); // O llama.cpp usa choices[].message.content, não o campo response do Ollama.
 
             if (summary.empty())
             {

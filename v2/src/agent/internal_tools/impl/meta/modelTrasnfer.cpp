@@ -79,13 +79,13 @@ Do not include markdown, explanations or additional fields.
         {
             try
             {
-                auto response = ollama.generate(
+                auto response = llama.generate(
                     agentModel,
                     prompt,
                     false);
 
                 const auto responseJson = json::parse(
-                    response.at("response").get<std::string>());
+                    Llama::content(response)); // O conteúdo agora vem de choices[].message.content do llama.
 
                 if (!responseJson.is_object() ||
                     !responseJson.contains("model") ||

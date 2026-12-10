@@ -35,10 +35,10 @@ Rules:
     {
         try
         {
-            auto response = ollama.generate(agentModel, think, false);
+            auto response = llama.generate(agentModel, think, false);
 
             json responseJson = json::parse(
-                response.at("response").get<std::string>());
+                Llama::content(response)); // O conteúdo agora vem de choices[].message.content do llama.
 
             if (!responseJson.is_object() ||
                 !responseJson.contains("model") ||

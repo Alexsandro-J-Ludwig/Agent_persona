@@ -80,14 +80,14 @@ INPUT JSON:
         constexpr int maxAttempts = 3;
         std::string lastError;
         auto verifierModel = getModel(ModelRole::Agent);
-        verifierModel.num_predict = 512;
+        verifierModel.num_predict = 512; // O cliente envia este limite como max_tokens ao llama.
         for (int attempt = 0; attempt < maxAttempts; ++attempt)
         {
             try
             {
-                const auto generated = ollama.generate(verifierModel, prompt, false);
+                const auto generated = llama.generate(verifierModel, prompt, false);
                 const auto decision = ResponseRecovery::parseDecision(
-                    generated.at("response").get<std::string>());
+                    Llama::content(generated));
                 return {true, decision.dump(), ""};
             }
             catch (const std::exception &e)

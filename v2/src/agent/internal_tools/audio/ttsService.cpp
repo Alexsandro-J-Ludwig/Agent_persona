@@ -1,6 +1,6 @@
 #include "ttsService.h"
 #include "platform.h"
-#include "src/configs/models.h"
+#include "src/configs/models/models.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -18,7 +18,7 @@ TTSService::TTSService()
 #endif
 
     const Model &model = getModel(ModelRole::TTS);
-    model_path = model.name ? model.name : "";
+    model_path = model.name;
     sample_rate = model.tts.model_rate > 0 ? model.tts.model_rate : 22050;
 
     if (openStream())
@@ -35,7 +35,7 @@ TTSService::~TTSService()
 bool TTSService::openStream()
 {
     const Model &model = getModel(ModelRole::TTS);
-    if (!model.name || model.name[0] == '\0')
+    if (model.name.empty())
         return false;
 
     namespace fs = std::filesystem;
@@ -77,7 +77,7 @@ void TTSService::closeStream()
 
 bool TTSService::speak(const std::string &text)
 {
-    std::cerr << "[TTS DEBUG] speak() recebeu: " << text << '\n';
+    // Descontinuado: registrar cada trecho de fala gera logs excessivos durante o streaming.
 
     if (text.empty())
         return false;
@@ -103,8 +103,7 @@ bool TTSService::speak(const std::string &text)
     // ====== CONFIRMA A ESCRITA E O FLUSH DO PIPE ======
     const int flushResult = std::fflush(pipeline.stream);
 
-    std::cerr << "[TTS DEBUG] Bytes enviados: "
-              << written << "/" << clean_text.size() << '\n';
+    // Descontinuado: registrar cada escrita gera logs excessivos durante o streaming.
 
     if (written != clean_text.size() ||
         flushResult != 0 ||

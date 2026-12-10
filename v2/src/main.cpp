@@ -3,11 +3,19 @@
 #include "src/agent/internal_tools/internalTools.h"
 #include <fstream>
 #include <iostream>
+#include "src/logging/logger.h"
 
 int main()
 {
-    std::ofstream log_file("logs.log");
-    std::streambuf *old_cerr = std::cerr.rdbuf(log_file.rdbuf());
+    Log::file.open("logs.log", std::ios::app);
+    if (!Log::file)
+    {
+        std::cerr << "Não foi possível abrir logs.log\n";
+        return 1;
+    }
+    Log::SystemBuffer systemLog;
+    std::streambuf *old_cerr = std::cerr.rdbuf(&systemLog);
+    Log::write("SYSTEM", "Aplicação iniciada.");
 
     InternalTools tools;
 
@@ -18,8 +26,12 @@ int main()
         return 1;
     }
 
-    Chat chat;
-    chat.run();
+    {
+        Chat chat;
+        chat.run();
+    }
+    Log::write("SYSTEM", "Aplicação encerrada.");
+    std::cerr.rdbuf(old_cerr);
 
     return 0;
 }

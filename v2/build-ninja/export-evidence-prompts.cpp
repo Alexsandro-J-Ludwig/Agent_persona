@@ -1,4 +1,4 @@
-#include "src/configs/agentconfig.h"
+#include "src/configs/agent/agentconfig.h"
 #undef AGENTCONFIG_H
 #define Config BaselineConfig
 #include "agentconfig-before-evidence.h"
