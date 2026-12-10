@@ -1,5 +1,6 @@
 #include "historyManager.h"
-#include "src/configs/contextconfig.h"
+#include "src/logging/logger.h"
+#include "src/configs/agent/contextconfig.h"
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
@@ -29,6 +30,8 @@ namespace
 void HistoryManager::createHistory(
     ModelRole role, bool thinking)
 {
+    Log::write("HIST", "Criando histórico | papel=" + std::to_string(static_cast<std::size_t>(role)) +
+               " | thinking=" + (thinking ? "sim" : "não"));
     const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
     history.clear();
@@ -90,29 +93,26 @@ std::size_t HistoryManager::estimateChars() const
 void HistoryManager::addHistory(
     const std::string &role,
     const std::string &message,
-    const Ollama::json &tool_calls,
+    const Llama::json &tool_calls,
     const std::string &tool_name,
-    const std::string &think)
+    const std::string &think,
+    const std::string &tool_call_id)
 {
-    Ollama::json msg = {{"role", role}, {"content", message}};
+    Llama::json msg = {{"role", role}, {"content", message}};
 
     if (!tool_calls.empty())
         msg["tool_calls"] = tool_calls;
     if (!tool_name.empty())
-        msg["tool_name"] = tool_name;
-    if (!think.empty())
-        msg["thinking"] = think;
+        msg["name"] = tool_name; // O llama.cpp utiliza name e tool_call_id.
+    if (!tool_call_id.empty())
+        msg["tool_call_id"] = tool_call_id;
+    // msg["thinking"] = think; // O campo específico do Ollama não é reenviado ao llama.
     // Não reenvia o pensamento ao modelo; só registra no log.
 
     history.push_back(std::move(msg));
 
-    std::cerr << "[HIST] role=" << role
-              << " content_len=" << message.size()
-              << " tool_calls=" << tool_calls.size()
-              << " think_len=" << think.size()
-              << " tool_name=" << tool_name << '\n';
-    if (!think.empty())
-        std::cerr << "[HIST_THINK] " << think.substr(0, 500) << '\n';
+    Log::write("HIST", "role=" + role + " | caracteres=" + std::to_string(message.size()) +
+               " | chamadas=" + std::to_string(tool_calls.size()) + " | ferramenta=" + tool_name);
 }
 
 void HistoryManager::stripOldThinking()
@@ -130,7 +130,11 @@ void HistoryManager::compressIfNeeded(ModelRole role)
                                   : static_cast<std::size_t>(getModel(role).num_ctx * 0.7);
 
     if (estTokens >= limit)
+    {
+        Log::write("HIST", "Limite de histórico atingido | estimativa=" + std::to_string(estTokens) +
+                   " | limite=" + std::to_string(limit));
         compressor();
+    }
 }
 
 // ===========================================================
@@ -138,14 +142,14 @@ void HistoryManager::compressIfNeeded(ModelRole role)
 // ===========================================================
 void HistoryManager::compressor()
 {
-    std::vector<Ollama::json> messages(
+    std::vector<Llama::json> messages(
         history.begin() + 1,
         history.end());
 
     auto summary = tools.execute(
                             ToolCaller::System,
                             "compressor",
-                            Ollama::json(messages).dump())
+                            Llama::json(messages).dump())
                        .get();
 
     if (!summary.success)
@@ -162,14 +166,10 @@ void HistoryManager::compressor()
     history.push_back({{"role", "user"},
                        {"content", "Conversation recap (historical context):\n" + summary.output}});
 
-    std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
-              << "[History] Role: user\n"
-              << "[History] Content: " << summary.output << '\n'
-              << "============================================\n"
-              << std::flush;
+    Log::write("HIST", "Histórico comprimido. Resumo:\n" + summary.output);
 }
 
-const std::vector<Ollama::json> &
+const std::vector<Llama::json> &
 HistoryManager::getHistory() const
 {
     return history;

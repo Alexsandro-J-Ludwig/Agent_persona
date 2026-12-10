@@ -4,7 +4,7 @@
 #include <httplib.h>
 #include <memory>
 #include <cstdlib>
-#include "generalconfig.h"
+#include "src/configs/generalconfig.h"
 
 namespace Config
 {
@@ -18,11 +18,11 @@ namespace Config
 
     std::unique_ptr<httplib::Client> createHttpClient(
         const HttpProperties &properties = {},
-        Service service = Service::Ollama);
+        Service service = Service::Llama);
 
     std::unique_ptr<httplib::Client> createLocalHttpClient(
         const HttpProperties &properties = {},
-        Service service = Service::Ollama);
+        Service service = Service::Llama);
 
     bool hasRemoteCredentials();
 }

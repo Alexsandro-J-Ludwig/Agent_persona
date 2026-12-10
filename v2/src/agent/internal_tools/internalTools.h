@@ -17,11 +17,11 @@
 #include <cctype>
 #include <fstream>
 
-#include "src/configs/models.h"
-#include "src/configs/agentconfig.h"
-#include "src/ollama/ollama.h"
+#include "src/configs/models/models.h"
+#include "src/configs/agent/agentconfig.h"
+#include "src/AI_motor/llama.h"
 #include "src/agent/internal_tools/audio/ttsService.h"
-#include "src/configs/searxng.h"
+#include "src/configs/searxng/searxng.h"
 #include "src/agent/memory/memory.h"
 
 namespace fs = std::filesystem;
@@ -64,7 +64,7 @@ public:
     void setToolEnabled(const std::string &tool, bool enabled);
 
 private:
-    Ollama ollama;
+    Llama llama;
     TTSService tts;
     Searxng searx_;
 

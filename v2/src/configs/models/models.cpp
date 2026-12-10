@@ -21,23 +21,23 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
            */
     // ============ REMOTE ==================
     {{{
-          "qwen3.5-9B:latest",
+          "qwen3.5-9b:LATEST",
           ModelRole::Agent,
           ModelBackend::LlmServer,
-          1048576,
-          5024758,
-          30 * MINUTE, // Depracted
+          262144,
+          4096,
+          30 * MINUTE,
       },
-      {"qwen3-coder-30b:latest",
+      {"qwen4-35b-a3b:LATEST",
        ModelRole::Coder,
        ModelBackend::LlmServer,
-       262144,
        131072,
+       16384,
        0},
-      {"qwen3-next-80b-a3b-thinking:latest",
+      {"qwen3-next-80b-a3b-thinking:LATEST",
        ModelRole::Think,
        ModelBackend::LlmServer,
-       32768,
+       131072,
        16384,
        0},
 
@@ -56,9 +56,20 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
            0.15f   // sentence_silence (apenas 50ms de pausa entre frases para não ficar robótico!)
        }}}};
 
-const Model &
-getModel(ModelRole role)
+Model getModel(ModelRole role)
 {
     return MODEL_LIST.at(
         static_cast<std::size_t>(role));
+}
+
+#ifdef _WIN32
+#define MODEL_EXPORT __declspec(dllexport)
+#else
+#define MODEL_EXPORT __attribute__((visibility("default")))
+#endif
+
+extern "C" MODEL_EXPORT const Model *getModelExport(ModelRole role)
+{
+    const auto index = static_cast<std::size_t>(role);
+    return index < MODEL_COUNT ? &MODEL_LIST[index] : nullptr;
 }

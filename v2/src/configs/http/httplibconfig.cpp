@@ -1,6 +1,6 @@
 #include "httplibconfig.h"
-#include "generalconfig.h"
-#include "dotenv.h"
+#include "src/configs/generalconfig.h"
+#include "src/configs/dotenv/dotenv.h"
 
 #include <iostream>
 #include <string>
@@ -21,13 +21,14 @@ namespace Config
             try
             {
                 DotEnv::load();
-                return {DotEnv::get("CF-Access-Client-Id"),
-                        DotEnv::get("CF-Access-Client-Secret")};
             }
             catch (const std::exception &)
             {
-                return {};
+                // return {}; // Descontinuado: as credenciais também podem vir do ambiente sem arquivo .env.
             }
+
+            return {DotEnv::get("CF-Access-Client-Id"),
+                    DotEnv::get("CF-Access-Client-Secret")};
         }
 
         void applyTimeouts(httplib::Client &c, const HttpProperties &p)
@@ -35,6 +36,26 @@ namespace Config
             c.set_connection_timeout(p.connection_timeout);
             c.set_read_timeout(p.read_timeout);
             c.set_write_timeout(p.write_timeout);
+        }
+
+        void applyHeaders(httplib::Client &client, Service service, const Credentials &creds = {})
+        {
+            httplib::Headers headers;
+            if (creds.valid())
+            {
+                headers.emplace("CF-Access-Client-Id", creds.id);
+                headers.emplace("CF-Access-Client-Secret", creds.secret);
+            }
+            if (service == Service::Llama)
+            {
+                // const auto apiKey = DotEnv::get("VLLM_API_KEY"); // Nome anterior do serviço vLLM.
+                auto apiKey = DotEnv::get("LLAMA_API_KEY");
+                if (apiKey.empty())
+                    apiKey = DotEnv::get("VLLM_API_KEY"); // Compatibilidade com configurações existentes.
+                if (!apiKey.empty())
+                    headers.emplace("Authorization", "Bearer " + apiKey);
+            }
+            client.set_default_headers(headers);
         }
     }
 
@@ -47,8 +68,17 @@ namespace Config
         const HttpProperties &properties, Service service)
     {
         const std::string host(getLocalHost(service));
+        // Carrega a chave também quando o cliente local é criado diretamente.
+        try
+        {
+            DotEnv::load();
+        }
+        catch (const std::exception &)
+        {
+        }
         auto client = std::make_unique<httplib::Client>(host);
         applyTimeouts(*client, properties);
+        applyHeaders(*client, service);
         std::cout << "[HTTP] Local: " << host << '\n';
         return client;
     }
@@ -68,8 +98,8 @@ namespace Config
         auto client = std::make_unique<httplib::Client>(host);
 
         applyTimeouts(*client, properties);
-        client->set_default_headers({{"CF-Access-Client-Id", creds.id},
-                                     {"CF-Access-Client-Secret", creds.secret}});
+        // client->set_default_headers(...Cloudflare...); // Substituído para incluir o Bearer sem perder os cabeçalhos Cloudflare.
+        applyHeaders(*client, service, creds);
 
         std::cout << "[HTTP] Remoto: " << host << '\n';
         return client;

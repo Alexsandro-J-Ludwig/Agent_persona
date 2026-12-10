@@ -89,8 +89,15 @@ private:
     // ====== PERSPECTIVA DE VOZ: CANVAS E LEGENDA ======
     ftxui::Element voiceView();
 
+    ftxui::Component researchView();
+    ftxui::Component statusView();
+
     // ---- Tela ----
     ftxui::ScreenInteractive screen = ftxui::ScreenInteractive::Fullscreen();
+
+    ftxui::Element renderMessage(MessageId id, bool thinking, bool showRole);
+    void attachMessage(const ftxui::Component &messageList, MessageId id);
+    void attachPendingMessages(const ftxui::Component &messageList);
 
     // ---- Estado compartilhado entre threads (protegido por chat_mutex) ----
     std::mutex chat_mutex;

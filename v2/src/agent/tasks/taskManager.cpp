@@ -1,4 +1,5 @@
 #include "taskManager.hpp"
+#include "src/logging/logger.h"
 
 #include <future>
 #include <vector>
@@ -29,12 +30,14 @@ void TaskManager::toolCalling(const nlohmann::json &toolCalls,
                            : fn.at("arguments").dump();
             }
 
-            pending.push_back({name, tools.execute(ToolCaller::Model, name, args)});
+            Log::write("TOOLS", "Chamada: " + name + " | id=" + call.value("id", std::string{}));
+            pending.push_back({name, call.value("id", std::string{}), tools.execute(ToolCaller::Model, name, args)});
         }
         catch (const std::exception &e)
         {
+            Log::write("TOOLS", "Erro ao preparar " + name + ": " + e.what());
             if (onResult)
-                onResult(name, {false, "", e.what()});
+                onResult(name, call.value("id", std::string{}), {false, "", e.what()});
         }
     }
 
@@ -51,6 +54,8 @@ void TaskManager::toolCalling(const nlohmann::json &toolCalls,
         }
 
         if (onResult)
-            onResult(task.name, result);
+            onResult(task.name, task.id, result);
+        Log::write("TOOLS", task.name + " | id=" + task.id +
+                   (result.success ? " | sucesso" : " | erro: " + result.error));
     }
 }

@@ -1,7 +1,7 @@
 #ifndef SEARXNG_H
 #define SEARXNG_H
 
-#include "httplibconfig.h"
+#include "src/configs/http/httplibconfig.h"
 #include <json.hpp>
 #include <memory>
 #include <optional>
