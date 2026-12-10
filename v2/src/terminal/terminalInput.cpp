@@ -1,6 +1,5 @@
 #include "terminal.h"
 
-
 using namespace ftxui;
 
 Component TerminalDisplay::initDisplay()

@@ -14,6 +14,7 @@ enum class TaskStatus
 using OnToolResult =
     std::function<void(
         const std::string &name,
+        const std::string &id,
         const ToolResult &result)>;
 
 struct TaskResult
@@ -26,6 +27,7 @@ struct TaskResult
 struct PendingTool
 {
     std::string name;
+    std::string id;
     std::future<ToolResult> future;
 };
 

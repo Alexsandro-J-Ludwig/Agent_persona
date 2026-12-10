@@ -8,7 +8,7 @@
 #include <cctype>
 #include <iostream>
 
-#include "src/configs/models.h"
+#include "src/configs/models/models.h"
 #include "src/agent/internal_tools/internalTools.h"
 
 struct RoutingDecision

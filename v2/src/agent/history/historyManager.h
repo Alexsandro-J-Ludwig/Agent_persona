@@ -1,8 +1,8 @@
 #ifndef HISTORYMANAGER_H
 #define HISTORYMANAGER_H
 
-#include "src/ollama/ollama.h"
-#include "src/configs/agentconfig.h"
+#include "src/AI_motor/llama.h"
+#include "src/configs/agent/agentconfig.h"
 #include "src/agent/internal_tools/internalTools.h"
 #include <vector>
 #include <string>
@@ -23,13 +23,14 @@ public:
 
     void addHistory(const std::string &role,
                     const std::string &message,
-                    const Ollama::json &tool_calls = Ollama::json::array(),
+                    const Llama::json &tool_calls = Llama::json::array(),
                     const std::string &tool_name = "",
-                    const std::string &think = "");
+                    const std::string &think = "",
+                    const std::string &tool_call_id = "");
 
     void compressIfNeeded(ModelRole role);
 
-    const std::vector<Ollama::json> &getHistory() const;
+    const std::vector<Llama::json> &getHistory() const;
 
 private:
     InternalTools &tools;
@@ -37,7 +38,7 @@ private:
     void compressor();
     std::size_t estimateChars() const;
 
-    std::vector<Ollama::json> history;
+    std::vector<Llama::json> history;
     const Config::Properties properties;
 };
 

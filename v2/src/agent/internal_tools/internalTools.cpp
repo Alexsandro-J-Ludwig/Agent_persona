@@ -1,4 +1,5 @@
 #include "internalTools.h"
+#include "src/logging/logger.h"
 #include "tool_schemas.h"
 
 #include "src/agent/internal_tools/impl/sandbox/sandbox.h"
@@ -126,6 +127,8 @@ std::future<ToolResult> InternalTools::execute(
     std::string_view name,
     const std::string &arguments)
 {
+    if (caller == ToolCaller::System)
+        Log::write("TOOLS", "Chamada do sistema: " + std::string(name));
     for (const auto &tool : TOOLS)
     {
         if (name != tool.name)
@@ -143,7 +146,7 @@ std::future<ToolResult> InternalTools::execute(
         return std::async(
             std::launch::async,
             [this, handler = tool.handler,
-             args = arguments, toolName = std::string(tool.name)]() -> ToolResult
+             args = arguments, toolName = std::string(tool.name), caller]() -> ToolResult
             {
                 ToolResult result = (this->*handler)(args);
 
@@ -181,6 +184,8 @@ std::future<ToolResult> InternalTools::execute(
                                    ". Details: " + result.error;
                 }
 
+                if (caller == ToolCaller::System)
+                    Log::write("TOOLS", toolName + (result.success ? " | sucesso" : " | erro: " + result.error));
                 return result;
             });
     }

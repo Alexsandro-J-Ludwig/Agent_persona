@@ -89,8 +89,8 @@ std::string Orquestrador::run(
     ModelRole role,
     bool thinking,
     bool audio,
-    Ollama::StreamCallback onChunk,
-    Ollama::ThinkCallback thinkChunk,
+    Llama::StreamCallback onChunk,
+    Llama::ThinkCallback thinkChunk,
     ToolCallback onTool)
 {
     // Cria o histórico conforme o modelo selecionado.
@@ -149,7 +149,7 @@ std::string Orquestrador::run(
         const nlohmann::json activeTools =
             toolsAllowed ? tools.getSchema() : nlohmann::json::array();
 
-        response = ollama.chatStream(
+        response = llama.chatStream(
             model, manager.getHistory(),
             onModelChunk, onModelThink,
             thinking, activeTools);
@@ -166,7 +166,7 @@ std::string Orquestrador::run(
         {
             std::cerr << "[RUN] rodada invalida, repetindo sem thinking\n";
 
-            response = ollama.chatStream(
+            response = llama.chatStream(
                 model, manager.getHistory(),
                 onModelChunk, onModelThink,
                 false, activeTools);
@@ -254,7 +254,7 @@ std::string Orquestrador::run(
 
         taskManager.toolCalling(
             response.toolCalls,
-            [&](const std::string &name, const ToolResult &r)
+            [&](const std::string &name, const std::string &id, const ToolResult &r)
             {
                 executedTools.back()["results"].push_back({{"name", name},
                                                            {"success", r.success},
@@ -314,8 +314,8 @@ std::string Orquestrador::run(
                 manager.addHistory(
                     "tool",
                     output,
-                    Ollama::json::array(),
-                    name);
+                    Llama::json::array(),
+                    name, "", id);
 
                 if (onTool)
                     onTool(name, r);

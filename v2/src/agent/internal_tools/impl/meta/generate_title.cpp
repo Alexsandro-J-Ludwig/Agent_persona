@@ -19,8 +19,9 @@ User message:
 {})",
                                                arguments);
 
-        auto response = ollama.generate(getModel(ModelRole::Agent), prompt, false);
-        std::string title = response.at("response").get<std::string>();
+        auto response = llama.generate(getModel(ModelRole::Agent), prompt, false);
+        // response.at("response"); // Campo do Ollama: o llama.cpp retorna choices[].message.content.
+        std::string title = Llama::content(response);
 
         title = title.substr(0, title.find('\n'));
 

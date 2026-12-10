@@ -1,5 +1,5 @@
 #include "searxng.h"
-#include "generalconfig.h"
+#include "src/configs/generalconfig.h"
 
 #include <iostream>
 #include <stdexcept>
