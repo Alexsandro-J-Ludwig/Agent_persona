@@ -46,7 +46,7 @@ struct TTSConfig
 
 struct Model
 {
-    const char *name; // ID no servidor ou nome do modelo TTS
+    std::string name; // ID no servidor ou nome do modelo TTS
 
     ModelRole role;
     ModelBackend backend;
@@ -67,6 +67,6 @@ constexpr int MINUTE = 60;
 extern const std::array<Model, MODEL_COUNT>
     MODEL_LIST;
 
-const Model &getModel(ModelRole role);
+Model getModel(ModelRole role);
 
 #endif // MODELS_H

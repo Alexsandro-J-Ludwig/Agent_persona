@@ -16,23 +16,23 @@ namespace Config
 
     enum class Service
     {
-        Ollama,
+        Llama,
         Search
     };
 
-    constexpr std::string_view getRemoteHost(Service service = Service::Ollama)
+    constexpr std::string_view getRemoteHost(Service service = Service::Llama)
     {
         return service == Service::Search
                    ? "https://search.incubebots.com"
                    : "https://api.incubebots.com";
     }
 
-    constexpr std::string_view getLocalHost(Service service = Service::Ollama)
+    constexpr std::string_view getLocalHost(Service service = Service::Llama)
     {
         // 8888 = porta publicada no host pelo docker-compose do SearXNG
         return service == Service::Search
                    ? "http://localhost:8081"
-                   : "http://localhost:11434";
+                   : "http://localhost:8000";
     }
 
     constexpr std::string_view getLocalDrive()

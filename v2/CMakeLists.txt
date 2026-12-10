@@ -111,17 +111,33 @@ file(GLOB_RECURSE TOOL_SOURCES CONFIGURE_DEPENDS
     src/agent/internal_tools/impl/*.cpp)
 list(FILTER TOOL_SOURCES EXCLUDE REGEX "sandbox_(linux|windows)\\.cpp$")
 
+add_library(models SHARED
+    src/configs/models/models.cpp
+)
+
+add_library(instructions SHARED
+    src/configs/agent/modelInstructions.cpp
+)
+
+set_target_properties(models instructions PROPERTIES PREFIX "lib")
+
+target_include_directories(models PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/libs
+)
+
 add_executable(agent
     src/main.cpp
 
     # Configurações
-    src/configs/models.cpp
-    src/configs/dotenv.cpp
-    src/configs/httplibconfig.cpp
-    src/configs/searxng.cpp
+    src/configs/models/modelLoader.cpp
+    src/configs/dotenv/dotenv.cpp
+    src/configs/http/httplibconfig.cpp
+    src/configs/searxng/searxng.cpp
+    src/configs/agent/instructionsLoader.cpp
 
-    # Ollama
-    src/ollama/ollama.cpp
+    # src/ollama/ollama.cpp # Descontinuado: substituído pelo cliente llama.
+    src/AI_motor/llama.cpp
 
     # Agente
     src/agent/orchestrator/agentOrchestrator.cpp
@@ -153,6 +169,8 @@ add_executable(agent
 
     src/agent/tasks/taskManager.cpp
 )
+
+add_dependencies(agent models instructions)
 
 if(WIN32)
     target_sources(agent PRIVATE
@@ -217,6 +235,7 @@ target_link_libraries(
         Boost::boost
         Boost::filesystem
         Boost::system
+        ${CMAKE_DL_LIBS}
 )
 
 # ============================================================

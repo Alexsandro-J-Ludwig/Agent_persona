@@ -1,41 +1,157 @@
-version: "3.8"
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
+  # ============================================================
+  # LLAMA.CPP
+  # ============================================================
+  llama-cpp:
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_VERSION:-server-cuda}
+    container_name: llama-cpp
+    restart: unless-stopped
+
+    gpus: all
+    ipc: host
+
+    environment:
+      HF_TOKEN: "${HF_TOKEN:-}"
+      LLAMA_CACHE: "/cache"
+      CUDA_DEVICE_ORDER: "PCI_BUS_ID"
+
+    volumes:
+      - llama_cache:/cache
+      - "${MODELS_PATH:-./models}:/models:ro"
+      - ./models.ini:/config/models.ini:ro
+
+    command:
+      # ========================================================
+      # SERVIDOR
+      # ========================================================
+
+      - --host
+      - "0.0.0.0"
+
+      - --port
+      - "8000"
+
+      - --api-key
+      - "${LLAMA_API_KEY:?Configure LLAMA_API_KEY}"
+
+      # ========================================================
+      # MODEL ROUTER
+      # ========================================================
+
+      - --models-preset
+      - "/config/models.ini"
+
+      - --models-max
+      - "${LLAMA_MAX_MODELS:-1}"
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    networks:
+      - inference_network
+
+    logging: *default-logging
+
+  # ============================================================
+  # SEARXNG
+  # ============================================================
   searxng:
-    image: docker.io/searxng/searxng:latest
+    image: searxng/searxng:${SEARXNG_VERSION:-latest}
     container_name: searxng
     restart: unless-stopped
+
     ports:
-      - "8081:8080"
-    volumes:
-      - ./searxng:/etc/searxng:rw
+      - "127.0.0.1:8888:8080"
+
     environment:
-      - SEARXNG_BASE_URL=http://localhost:8081/
-    depends_on:
-      redis:
-        condition: service_healthy
-    networks:
-      - ollama_network
+      SEARXNG_BASE_URL: "http://searxng:8080/"
 
-  redis:
-    image: docker.io/valkey/valkey:8-alpine
-    container_name: searxng-redis
-    restart: unless-stopped
-    command: valkey-server --save 30 1 --loglevel warning
     volumes:
-      - redis-data:/data
+      - ./searxng:/etc/searxng
+
     networks:
-      - ollama_network
-    healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
+      - inference_network
 
+    logging: *default-logging
+
+  # ============================================================
+  # CLOUDFLARE TUNNEL
+  # ============================================================
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}
+    container_name: cloudflared
+    restart: unless-stopped
+
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Configure o token}"
+
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+
+    networks:
+      - inference_network
+
+    depends_on:
+      llama-cpp:
+        condition: service_started
+
+      searxng:
+        condition: service_started
+
+    logging: *default-logging
+
+  # ============================================================
+  # FISH AUDIO S2-PRO
+  # ============================================================
+  fish-speech:
+    image: fishaudio/fish-speech:${FISH_SPEECH_VERSION:-server-cuda}
+    container_name: fish-speech
+    restart: unless-stopped
+
+    profiles:
+      - audio
+
+    gpus: all
+
+    environment:
+      LLAMA_CHECKPOINT_PATH: "checkpoints/s2-pro"
+      DECODER_CHECKPOINT_PATH: "checkpoints/s2-pro/codec.pth"
+
+      API_SERVER_NAME: "0.0.0.0"
+      API_SERVER_PORT: "8080"
+
+      DEVICE: "cuda:0"
+      COMPILE: "0"
+
+    volumes:
+      - ./fish-speech/checkpoints:/app/checkpoints
+      - ./fish-speech/references:/app/references
+
+    ports:
+      - "127.0.0.1:8091:8080"
+
+    networks:
+      - inference_network
+
+    logging: *default-logging
+
+# ==============================================================
+# VOLUMES
+# ==============================================================
 volumes:
-  redis-data:
+  llama_cache:
 
+# ==============================================================
+# NETWORKS
+# ==============================================================
 networks:
-  ollama_network:
+  inference_network:
     driver: bridge

@@ -1,8 +1,8 @@
 #ifndef AGENTORCHESTRATOR_H
 #define AGENTORCHESTRATOR_H
 
-#include "src/ollama/ollama.h"
-#include "src/configs/models.h"
+#include "src/AI_motor/llama.h"
+#include "src/configs/models/models.h"
 #include "src/agent/routing/router.h"
 #include "src/agent/history/historyManager.h"
 #include "src/agent/internal_tools/internalTools.h"
@@ -15,7 +15,7 @@ using ToolCallback = std::function<void(const std::string &, const ToolResult &)
 class Orquestrador
 {
 private:
-    Ollama ollama;
+    Llama llama;
     InternalTools tools;
     Router router;
     HistoryManager manager;
@@ -35,8 +35,8 @@ public:
         ModelRole role,
         bool thinking,
         bool audio,
-        Ollama::StreamCallback onChunk,
-        Ollama::ThinkCallback thinkChunk,
+        Llama::StreamCallback onChunk,
+        Llama::ThinkCallback thinkChunk,
         ToolCallback onTool = {});
 
     std::tuple<ModelRole, bool, bool, std::string> selectModel(

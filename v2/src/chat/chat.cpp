@@ -1,4 +1,5 @@
 #include "chat.h"
+#include "src/logging/logger.h"
 
 #include <exception>
 #include <optional>
@@ -9,6 +10,7 @@
 
 void Chat::sendMessage(const std::string &prompt)
 {
+    Log::write("USER", prompt);
     orquestrador.interruptSpeech();
 
     if (!orquestrador.submit(prompt))
@@ -402,6 +404,7 @@ auto onTool = [&](
         }
         catch (const std::exception &e)
         {
+            Log::write("SYSTEM", std::string("Erro na geração: ") + e.what());
             if (timerStarted)
             {
                 terminal.stopThinking();

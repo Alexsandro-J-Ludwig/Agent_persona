@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <string>
-#include "models.h"
+#include "..\src\configs\models.h"
 
 namespace Config
 {
