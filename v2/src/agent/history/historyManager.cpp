@@ -1,6 +1,5 @@
 #include "historyManager.h"
-#include "src/logging/logger.h"
-#include "src/configs/agent/contextconfig.h"
+#include "..\..\configs\agent\contextconfig.h"
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
@@ -17,7 +16,8 @@ namespace
 #endif
         const auto workspace = std::filesystem::absolute(
                                    Definitions::get_workspace_path())
-                                   .lexically_normal().generic_u8string();
+                                   .lexically_normal()
+                                   .generic_u8string();
         return std::format(
             "\n[RUNTIME CONTEXT]\nHost operating system: {}\nWorkspace: {}\n"
             "Tools execute on this host; a remote inference server does not change their filesystem.\n"
@@ -30,8 +30,6 @@ namespace
 void HistoryManager::createHistory(
     ModelRole role, bool thinking)
 {
-    Log::write("HIST", "Criando histórico | papel=" + std::to_string(static_cast<std::size_t>(role)) +
-               " | thinking=" + (thinking ? "sim" : "não"));
     const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
     history.clear();
@@ -111,8 +109,13 @@ void HistoryManager::addHistory(
 
     history.push_back(std::move(msg));
 
-    Log::write("HIST", "role=" + role + " | caracteres=" + std::to_string(message.size()) +
-               " | chamadas=" + std::to_string(tool_calls.size()) + " | ferramenta=" + tool_name);
+    std::cerr << "[HIST] role=" << role
+              << " content_len=" << message.size()
+              << " tool_calls=" << tool_calls.size()
+              << " think_len=" << think.size()
+              << " tool_name=" << tool_name << '\n';
+    if (!think.empty())
+        std::cerr << "[HIST_THINK] " << think.substr(0, 500) << '\n';
 }
 
 void HistoryManager::stripOldThinking()
@@ -130,11 +133,7 @@ void HistoryManager::compressIfNeeded(ModelRole role)
                                   : static_cast<std::size_t>(getModel(role).num_ctx * 0.7);
 
     if (estTokens >= limit)
-    {
-        Log::write("HIST", "Limite de histórico atingido | estimativa=" + std::to_string(estTokens) +
-                   " | limite=" + std::to_string(limit));
         compressor();
-    }
 }
 
 // ===========================================================
@@ -166,7 +165,11 @@ void HistoryManager::compressor()
     history.push_back({{"role", "user"},
                        {"content", "Conversation recap (historical context):\n" + summary.output}});
 
-    Log::write("HIST", "Histórico comprimido. Resumo:\n" + summary.output);
+    std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
+              << "[History] Role: user\n"
+              << "[History] Content: " << summary.output << '\n'
+              << "============================================\n"
+              << std::flush;
 }
 
 const std::vector<Llama::json> &

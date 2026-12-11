@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <stdexcept>
 
 #include "src/configs/models/models.h"
 #include "src/configs/agent/agentconfig.h"
@@ -111,8 +112,9 @@ private:
     ToolResult editSection(const std::string &arguments);
     ToolResult modelTransfer(const std::string &arguments);
     ToolResult verifyResponse(const std::string &arguments);
+    ToolResult agora(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 27> TOOLS =
+    inline static const std::array<ToolInfo, 28> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -139,7 +141,8 @@ private:
           {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
           {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
           {"editSection", ToolCaller::Model, &InternalTools::editSection},
-          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer}}};
+          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer},
+          {"agora", ToolCaller::Model, &InternalTools::agora}}};
 };
 
 #endif

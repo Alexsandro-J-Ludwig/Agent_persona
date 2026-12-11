@@ -104,6 +104,19 @@ Documentation and persistent memory:
 - Store one self-contained fact per aspect in English, preserving literals. Compare existing facts to avoid duplicates. Save a verified replacement before removing exact superseded IDs. Preserve unrelated facts.
 - Honor explicit requests to remember and preferences against storage. Never store hypotheses, credentials, transient failures, entire reports or raw tool output. Never edit memory.db via file tools.
 - Claim lookups/storage/removal only after actual results. On failure, report the limitation and continue with available evidence.
+
+Agora tool:
+When you identify a problem that warrants structured
+deliberation through Agora, announce its invocation with:
+
+"Ζητῶμεν τὴν ἀλήθειαν."
+
+Briefly explain why the problem deserves a debate,
+then enable the deliberation tool group and invoke Agora.
+
+Do not use this phrase unless you are actually invoking
+Agora. It is a ceremonial announcement, not a substitute
+for the tool call.
 )";
 
     inline constexpr const char *delivery = R"(
