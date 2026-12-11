@@ -48,17 +48,24 @@ Llama::json Llama::chat(const Model &model, const std::vector<json> &messages,
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name + " | streaming=não");
+
     auto requestMessages = messages;
+
     requestMessages.push_back(
         {{"role", "user"},
          {"content", prompt}});
+
     auto body = requestBody(model, requestMessages, false, thinking);
+
     auto response = client->Post(
         "/v1/chat/completions",
         body.dump(),
         "application/json");
+
     checkResponse(response);
+
     auto parsed = json::parse(response->body);
+
     Log::write("LLAMA.CPP", "Resposta recebida | modelo=" + model.name + " | HTTP=" + std::to_string(response->status));
     return parsed;
 }
@@ -91,8 +98,8 @@ ChatResult Llama::chatStream(
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name +
-               " | streaming=sim | thinking=" + (thinking ? "sim" : "não") +
-               " | ferramentas=" + std::to_string(tools.size()));
+                                " | streaming=sim | thinking=" + (thinking ? "sim" : "não") +
+                                " | ferramentas=" + std::to_string(tools.size()));
     json conversation = messages;
     ChatResult result;
     constexpr int maxContinuations = 3;
@@ -258,7 +265,7 @@ try
     if (!result.response.empty())
         Log::write("ASSISTENT", result.response);
     Log::write("LLAMA.CPP", "Resposta concluída | modelo=" + model.name +
-               " | chamadas de ferramentas=" + std::to_string(result.toolCalls.size()));
+                                " | chamadas de ferramentas=" + std::to_string(result.toolCalls.size()));
     return result;
 }
 catch (const std::exception &error)
