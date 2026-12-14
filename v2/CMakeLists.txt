@@ -85,6 +85,7 @@ find_package(OpenSSL REQUIRED)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PORTAUDIO REQUIRED IMPORTED_TARGET portaudio-2.0)
+pkg_check_modules(POPPLER_CPP REQUIRED IMPORTED_TARGET poppler-cpp)
 find_package(SndFile CONFIG REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(Boost REQUIRED COMPONENTS filesystem system)
@@ -230,6 +231,7 @@ target_link_libraries(
         OpenSSL::Crypto
 
         PkgConfig::PORTAUDIO
+        PkgConfig::POPPLER_CPP
         SndFile::sndfile
         SQLite::SQLite3
         Boost::boost

@@ -4,9 +4,13 @@
 #include <fstream>
 #include <iostream>
 #include "src/logging/logger.h"
+#include "src/agent/internal_tools/impl/meta/agora/agoraTerminal.hpp"
 
-int main()
+int main(int argc, char **argv)
 {
+    if (argc == 3 && std::string(argv[1]) == "--agora-leitor")
+        return AgoraTerminal::executarLeitor(argv[2]);
+
     Log::file.open("logs.log", std::ios::app);
     if (!Log::file)
     {
