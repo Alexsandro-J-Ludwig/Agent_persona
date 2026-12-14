@@ -113,8 +113,9 @@ private:
     ToolResult modelTransfer(const std::string &arguments);
     ToolResult verifyResponse(const std::string &arguments);
     ToolResult agora(const std::string &arguments);
+    ToolResult readPDF(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 28> TOOLS =
+    inline static const std::array<ToolInfo, 29> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -127,6 +128,7 @@ private:
           {"readFile", ToolCaller::Model, &InternalTools::readFile},
           {"getUrls", ToolCaller::Model, &InternalTools::getUrls},
           {"getHTML", ToolCaller::Model, &InternalTools::getHTML},
+          {"readPDF", ToolCaller::Model, &InternalTools::readPDF},
           {"makeDir", ToolCaller::Model, &InternalTools::makeDir},
           {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
           {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},

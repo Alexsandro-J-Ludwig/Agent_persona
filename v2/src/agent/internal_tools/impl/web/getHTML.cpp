@@ -1,10 +1,108 @@
 #include "internalTools.h"
 #include "httplib.h"
 
+#include <poppler/cpp/poppler-document.h>
+#include <poppler/cpp/poppler-page.h>
+
+#include <memory>
+#include <limits>
+#include <algorithm>
+
 struct ParsedUrl
 {
     std::string origin, path;
 };
+
+static std::string extractPDF(const std::string &body)
+{
+    if (body.empty())
+    {
+        throw std::runtime_error("PDF vazio.");
+    }
+
+    if (body.size() >
+        static_cast<std::size_t>(
+            std::numeric_limits<int>::max()))
+    {
+        throw std::runtime_error("PDF muito grande.");
+    }
+
+    std::unique_ptr<poppler::document> document(
+        poppler::document::load_from_raw_data(
+            body.data(),
+            static_cast<int>(body.size())));
+
+    if (!document)
+    {
+        throw std::runtime_error(
+            "Não foi possível interpretar o PDF.");
+    }
+
+    if (document->is_locked())
+    {
+        throw std::runtime_error(
+            "PDF protegido por senha.");
+    }
+
+    constexpr int maxPages = 50;
+    constexpr std::size_t maxExtracted = 100000;
+
+    const int totalPages = document->pages();
+    const int pagesToRead = std::min(totalPages, maxPages);
+
+    std::string output = std::format(
+        "DOCUMENTO PDF\n"
+        "Total de páginas: {}\n\n",
+        totalPages);
+
+    bool hasText = false;
+    int pagesRead = 0;
+
+    for (int i = 0; i < pagesToRead; ++i)
+    {
+        std::unique_ptr<poppler::page> page(
+            document->create_page(i));
+
+        if (!page)
+            continue;
+
+        const auto utf8 = page->text().to_utf8();
+
+        const std::string text(
+            utf8.begin(),
+            utf8.end());
+
+        if (text.find_first_not_of(" \t\r\n\f") !=
+            std::string::npos)
+        {
+            hasText = true;
+        }
+
+        output += std::format(
+            "\n========== PÁGINA {} ==========\n{}\n",
+            i + 1,
+            text);
+
+        ++pagesRead;
+
+        if (output.size() >= maxExtracted)
+            break;
+    }
+
+    if (!hasText)
+    {
+        throw std::runtime_error(
+            "Nenhum texto extraível encontrado. "
+            "O PDF pode necessitar de OCR.");
+    }
+
+    if (pagesRead < totalPages)
+    {
+        output += "\n[Extração parcial do documento]\n";
+    }
+
+    return output;
+}
 
 static ParsedUrl splitUrl(const std::string &url)
 {
@@ -75,44 +173,153 @@ inline std::string cleanHTML(std::string html)
     return html;
 }
 
-ToolResult InternalTools::getHTML(const std::string &arguments)
+ToolResult InternalTools::getHTML(
+    const std::string &arguments)
 {
     try
     {
+        constexpr std::size_t maxHTML = 500000;
+        constexpr std::size_t maxPDF = 25 * 1024 * 1024;
+        constexpr std::size_t maxOut = 12000;
+
         const auto args = json::parse(arguments);
-        const std::string url = args.at("url").get<std::string>();
+
+        const std::string url =
+            args.at("url").get<std::string>();
+
+        if (!url.starts_with("http://") &&
+            !url.starts_with("https://"))
+        {
+            return {
+                false,
+                "",
+                "Somente URLs HTTP e HTTPS são permitidas."};
+        }
+
         const auto [origin, path] = splitUrl(url);
 
         httplib::Client cli(origin);
+
         cli.set_connection_timeout(5);
-        cli.set_read_timeout(10);
+        cli.set_read_timeout(30);
         cli.set_follow_location(true);
-        cli.set_default_headers({{"User-Agent", "Mozilla/5.0"}});
 
-        auto res = cli.Get(path);
+        cli.set_default_headers({{"User-Agent", "Mozilla/5.0"},
+                                 {"Accept", "text/html,application/pdf,*/*"}});
+
+        // ================= DOWNLOAD =================
+
+        std::string body;
+        bool downloadLimitExceeded = false;
+
+        auto res = cli.Get(
+            path,
+            [&](const char *data, std::size_t length)
+            {
+                if (length > maxPDF - body.size())
+                {
+                    downloadLimitExceeded = true;
+                    return false;
+                }
+
+                body.append(data, length);
+                return true;
+            });
+
+        if (downloadLimitExceeded)
+        {
+            return {
+                false,
+                "",
+                "O documento excede o limite de 25 MB."};
+        }
+
         if (!res)
-            return {false, "", "Falha na conexão: " + httplib::to_string(res.error())};
+        {
+            return {
+                false,
+                "",
+                "Falha na conexão: " +
+                    httplib::to_string(res.error())};
+        }
+
         if (res->status != 200)
-            return {false, "", "HTTP " + std::to_string(res->status)};
+        {
+            return {
+                false,
+                "",
+                "HTTP " + std::to_string(res->status)};
+        }
 
-        std::string html = res->body;
-        if (html.size() > 500000)
-            html.resize(500000);
+        // ================= IDENTIFICAÇÃO =================
 
-        html = cleanHTML(html);
+        std::string contentType =
+            res->get_header_value("Content-Type");
 
-        constexpr std::size_t maxOut = 12000;
+        std::transform(
+            contentType.begin(),
+            contentType.end(),
+            contentType.begin(),
+            [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            });
+
+        const bool isPDF =
+            contentType.find("application/pdf") !=
+                std::string::npos ||
+            body.starts_with("%PDF-");
+
+        std::string content;
         bool truncated = false;
-        if (html.size() > maxOut)
+
+        // ================= EXTRAÇÃO =================
+
+        if (isPDF)
+        {
+            content = extractPDF(body);
+        }
+        else
+        {
+            if (body.size() > maxHTML)
+            {
+                body.resize(maxHTML);
+                truncated = true;
+            }
+
+            content = cleanHTML(std::move(body));
+        }
+
+        // ================= LIMITE DE SAÍDA =================
+
+        if (content.size() > maxOut)
         {
             std::size_t n = maxOut;
-            while (n > 0 && (static_cast<unsigned char>(html[n]) & 0xC0) == 0x80)
+
+            while (
+                n > 0 &&
+                (static_cast<unsigned char>(content[n]) & 0xC0) == 0x80)
+            {
                 --n;
-            html.resize(n);
+            }
+
+            content.resize(n);
             truncated = true;
         }
 
-        return {true, url + ": " + html + (truncated ? "\n[truncado]" : ""), ""};
+        // ================= RESULTADO =================
+
+        return {
+            true,
+            std::format(
+                "URL: {}\n"
+                "FORMATO: {}\n\n"
+                "{}{}",
+                url,
+                isPDF ? "PDF" : "HTML",
+                content,
+                truncated ? "\n[truncado]" : ""),
+            ""};
     }
     catch (const std::exception &e)
     {
