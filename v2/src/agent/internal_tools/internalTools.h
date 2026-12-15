@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <stdexcept>
 
 #include "src/configs/models/models.h"
 #include "src/configs/agent/agentconfig.h"
@@ -111,8 +112,10 @@ private:
     ToolResult editSection(const std::string &arguments);
     ToolResult modelTransfer(const std::string &arguments);
     ToolResult verifyResponse(const std::string &arguments);
+    ToolResult agora(const std::string &arguments);
+    ToolResult readPDF(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 27> TOOLS =
+    inline static const std::array<ToolInfo, 29> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -125,6 +128,7 @@ private:
           {"readFile", ToolCaller::Model, &InternalTools::readFile},
           {"getUrls", ToolCaller::Model, &InternalTools::getUrls},
           {"getHTML", ToolCaller::Model, &InternalTools::getHTML},
+          {"readPDF", ToolCaller::Model, &InternalTools::readPDF},
           {"makeDir", ToolCaller::Model, &InternalTools::makeDir},
           {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
           {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},
@@ -139,7 +143,8 @@ private:
           {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
           {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
           {"editSection", ToolCaller::Model, &InternalTools::editSection},
-          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer}}};
+          {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer},
+          {"agora", ToolCaller::Model, &InternalTools::agora}}};
 };
 
 #endif

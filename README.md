@@ -29,6 +29,7 @@ A proposta é combinar modelos com papéis diferentes em uma mesma conversa: um 
 | --- | --- |
 | **Modelos especializados** | Roteamento entre Agent, Coder e Think, com opção de thinking conforme a tarefa. |
 | **Ferramentas** | Operações de arquivos, código, busca web, cálculo, fatos e áudio. |
+| **Ágora** | Debate entre participantes com defesa, oposição, pesquisa, filosofia e julgamento. [Conheça a Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md). |
 | **Memória persistente** | Fatos, conversas e mensagens armazenados em SQLite no workspace do agente. |
 | **Streaming** | Apresentação progressiva das respostas e acompanhamento das chamadas de ferramentas. |
 | **Terminal interativo** | Interface com FTXUI e renderização de conteúdo Markdown. |
@@ -110,6 +111,7 @@ O guia de uso explica as dependências, o diretório de execução, as bibliotec
 | --- | --- |
 | [Servidor remoto com Docker](docs/docker-remoto.md) | Serviços, variáveis, presets dos modelos, Cloudflare e diagnóstico. |
 | [Compilação e uso](docs/compilacao-e-uso.md) | Dependências, build, execução, comandos, workspace e atualização das DLLs. |
+| [Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md) | Participantes, funcionamento, pesquisa e acompanhamento do debate. |
 
 ## 🗂️ Organização do repositório
 
