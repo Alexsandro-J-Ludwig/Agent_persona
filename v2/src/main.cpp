@@ -5,6 +5,10 @@
 #include <iostream>
 #include "src/logging/logger.h"
 #include "src/agent/internal_tools/impl/meta/agora/agoraTerminal.hpp"
+#include "src/terminal/terminal.h"
+#ifdef _WIN32
+#include "src/winUI/winUI.hpp"
+#endif
 
 int main(int argc, char **argv)
 {
@@ -25,6 +29,7 @@ int main(int argc, char **argv)
 
     InternalTools tools;
 
+    // Inicializa a instancia de memória
     if (!Memory::instance().initialize(tools))
     {
         std::cerr.rdbuf(old_cerr);
@@ -32,10 +37,17 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    // Escolhe a interface de acordo com o sistema operacional.
+#ifdef _WIN32
+    WinUiView view;
+    view.main();
+#else
     {
-        Chat chat;
+        TerminalDisplay terminal;
+        Chat chat(terminal);
         chat.run();
     }
+#endif
     Log::write("SYSTEM", "Aplicação encerrada.");
     std::cerr.rdbuf(old_cerr);
 

@@ -5,6 +5,9 @@
 #include "src/agent/memory/memory.h"
 #include "src/terminal/terminal.h"
 
+// A interface de terminal continua atendendo ao controlador de chat existente.
+using IChatView = TerminalDisplay;
+
 #include <optional>
 #include <string>
 #include <thread>
@@ -13,7 +16,7 @@
 class Chat
 {
 private:
-    TerminalDisplay terminal;
+    IChatView &terminal;
     Orquestrador orquestrador;
     Memory &memory = Memory::instance();
 
@@ -24,6 +27,7 @@ private:
     void sendMessage(const std::string &prompt);
 
 public:
+    explicit Chat(IChatView &view) : terminal(view) {}
     void run();
 };
 
