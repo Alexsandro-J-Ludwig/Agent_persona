@@ -1,3 +1,4 @@
 *.gguf
 /v2/src/agent/internal_tools/audio/models/libs/piper/linux/
 libs/piper/piper-models/
+/v2/build-ninja

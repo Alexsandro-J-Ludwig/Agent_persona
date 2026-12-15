@@ -24,6 +24,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 
 # -------------------------
+# WebView para a interface Windows
+# -------------------------
+
+if(WIN32)
+    FetchContent_Declare(
+        webview
+        GIT_REPOSITORY https://github.com/webview/webview.git
+        GIT_TAG 0.12.0
+    )
+    FetchContent_MakeAvailable(webview)
+endif()
+
+# -------------------------
 # FTXUI
 # -------------------------
 
@@ -158,6 +171,9 @@ add_executable(agent
     src/terminal/terminalResearch.cpp
     src/terminal/terminalVoice.cpp
 
+    # WinUi
+    src/winUI/winUI.cpp
+
     # Markdown
     src/markdown/markdownRenderer.cpp
     src/markdown/markdownFtxui.cpp
@@ -174,7 +190,10 @@ add_executable(agent
 add_dependencies(agent models instructions)
 
 if(WIN32)
+    target_link_libraries(agent PRIVATE webview::core)
+
     target_sources(agent PRIVATE
+        src/winUI/winUI.cpp
         src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp
     )
 else()
