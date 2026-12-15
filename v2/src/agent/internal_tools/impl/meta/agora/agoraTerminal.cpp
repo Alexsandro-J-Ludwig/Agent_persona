@@ -4,6 +4,8 @@
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/screen.hpp>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -13,6 +15,9 @@
 #include <mutex>
 #include <sstream>
 #include <thread>
+#include <src/markdown/markdownFtxui.h>
+#include <json.hpp>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -23,6 +28,47 @@ namespace
     std::mutex mutexRegistro;
     std::filesystem::path arquivoAtual;
     std::atomic<bool> existeRegistro{false};
+
+    // Remove apenas a cor do texto renderizado, sem alterar o Markdown compartilhado.
+    class TextoSemCor : public ftxui::Node
+    {
+    public:
+        explicit TextoSemCor(ftxui::Element conteudo)
+            : Node(ftxui::Elements{std::move(conteudo)}) {}
+
+        void ComputeRequirement() override
+        {
+            Node::ComputeRequirement();
+            requirement_ = children_[0]->requirement();
+        }
+
+        void SetBox(ftxui::Box caixa) override
+        {
+            Node::SetBox(caixa);
+            children_[0]->SetBox(caixa);
+        }
+
+        void Render(ftxui::Screen &tela) override
+        {
+            Node::Render(tela);
+            for (int y = std::max(0, box_.y_min); y <= std::min(box_.y_max, tela.dimy() - 1); ++y)
+                for (int x = std::max(0, box_.x_min); x <= std::min(box_.x_max, tela.dimx() - 1); ++x)
+                    tela.CellAt(x, y).foreground_color = ftxui::Color::Default;
+        }
+    };
+
+    // Cada evento ocupa uma linha, preservando quebras e caracteres dos fragmentos.
+    void gravarEvento(const nlohmann::json &evento)
+    {
+        std::lock_guard lock(mutexRegistro);
+        if (!existeRegistro)
+            return;
+
+        std::ofstream arquivo(arquivoAtual, std::ios::binary | std::ios::app);
+        arquivo << evento.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) << '\n';
+        if (!arquivo)
+            Log::write("ÁGORA", "Falha ao atualizar o registro de leitura.");
+    }
 }
 
 void AgoraTerminal::iniciar(const std::string &topico)
@@ -34,7 +80,8 @@ void AgoraTerminal::iniciar(const std::string &topico)
         arquivoAtual = std::filesystem::temp_directory_path() /
                        ("incube-agora-" + std::to_string(id) + ".txt");
         std::ofstream arquivo(arquivoAtual, std::ios::binary | std::ios::trunc);
-        arquivo << "ÁGORA\n\nTÓPICO: " << topico << "\n";
+        arquivo << nlohmann::json({{"tipo", "texto"}, {"texto", "TÓPICO: " + topico}}).dump(
+                       -1, ' ', false, nlohmann::json::error_handler_t::replace) << '\n';
         arquivo.flush();
         existeRegistro = arquivo.good();
     }
@@ -47,14 +94,22 @@ void AgoraTerminal::iniciar(const std::string &topico)
 
 void AgoraTerminal::registrar(const std::string &texto)
 {
-    std::lock_guard lock(mutexRegistro);
-    if (!existeRegistro)
-        return;
+    gravarEvento({{"tipo", "texto"}, {"texto", texto}});
+}
 
-    std::ofstream arquivo(arquivoAtual, std::ios::binary | std::ios::app);
-    arquivo << texto << '\n';
-    if (!arquivo)
-        Log::write("ÁGORA", "Falha ao atualizar o registro de leitura.");
+void AgoraTerminal::iniciarFala(const std::string &participante)
+{
+    gravarEvento({{"tipo", "inicio"}, {"participante", participante}});
+}
+
+void AgoraTerminal::registrarFragmento(const std::string &fragmento)
+{
+    gravarEvento({{"tipo", "fragmento"}, {"texto", fragmento}});
+}
+
+void AgoraTerminal::terminarFala()
+{
+    gravarEvento({{"tipo", "fim"}});
 }
 
 void AgoraTerminal::encerrar()
@@ -115,12 +170,19 @@ int AgoraTerminal::executarLeitor(const std::string &caminho)
 
     auto tela = ScreenInteractive::Fullscreen();
     std::mutex mutexConteudo;
-    std::string conteudo;
+    std::string pendentes;
     float posicao = 1.0f;
+
+    struct Mensagem
+    {
+        std::string participante;
+        MarkdownRenderer markdown;
+    };
+    std::vector<Mensagem> mensagens;
 
     // A leitura ocorre em outra thread para manter a interface responsiva.
     std::jthread acompanhamento([&](std::stop_token parada)
-    {
+                                {
         while (!parada.stop_requested())
         {
             char buffer[4096];
@@ -132,7 +194,7 @@ int AgoraTerminal::executarLeitor(const std::string &caminho)
             {
                 {
                     std::lock_guard lock(mutexConteudo);
-                    conteudo.append(buffer, static_cast<std::size_t>(quantidade));
+                    pendentes.append(buffer, static_cast<std::size_t>(quantidade));
                 }
                 tela.PostEvent(Event::Custom);
             }
@@ -140,24 +202,76 @@ int AgoraTerminal::executarLeitor(const std::string &caminho)
             {
                 std::this_thread::sleep_for(std::chrono::milliseconds(250));
             }
-        }
-    });
+        } });
 
     auto sair = Button("Fechar janela", tela.ExitLoopClosure());
     auto interface = Renderer(sair, [&]
-    {
-        std::string copia;
+                              {
+        std::string eventosCompletos;
         {
             std::lock_guard lock(mutexConteudo);
-            copia = conteudo;
+            const auto fim = pendentes.find_last_of('\n');
+            if (fim != std::string::npos)
+            {
+                eventosCompletos = pendentes.substr(0, fim + 1);
+                pendentes.erase(0, fim + 1);
+            }
         }
 
-        // Cada linha é renderizada separadamente para preservar as quebras.
-        Elements linhas;
-        std::istringstream fluxo(copia);
+        // Os eventos são aplicados na thread da interface, em ordem de chegada.
+        std::istringstream fluxo(eventosCompletos);
         std::string linha;
         while (std::getline(fluxo, linha))
-            linhas.push_back(linha.empty() ? text(" ") : paragraph(linha));
+        {
+            const auto evento = nlohmann::json::parse(linha, nullptr, false);
+            if (!evento.is_object())
+                continue;
+            const auto tipo = evento.value("tipo", "");
+            if (tipo == "inicio")
+            {
+                mensagens.emplace_back();
+                mensagens.back().participante = evento.value("participante", "");
+            }
+            else if (tipo == "texto")
+            {
+                mensagens.emplace_back();
+                mensagens.back().markdown.append(evento.value("texto", ""));
+                mensagens.back().markdown.finish();
+            }
+            else if (tipo == "fragmento" && !mensagens.empty())
+                mensagens.back().markdown.append(evento.value("texto", ""));
+            else if (tipo == "fim" && !mensagens.empty())
+                mensagens.back().markdown.finish();
+        }
+
+        const auto nomeCor = [](const std::string &nome) -> std::pair<std::string, Color>
+        {
+            if (nome.starts_with("judge")) return std::pair{std::string("Juiz"), Color::RedLight};
+            if (nome.starts_with("moderator")) return std::pair{std::string("Moderador"), Color(255, 165, 0)};
+            if (nome.starts_with("defense")) return std::pair{std::string("Defesa"), Color::BlueLight};
+            if (nome.starts_with("opponent")) return std::pair{std::string("Oposição"), Color::Magenta};
+            if (nome.starts_with("researcher")) return std::pair{std::string("Pesquisador"), Color::Cyan};
+            if (nome.starts_with("socrates")) return std::pair{std::string("Sócrates"), Color::GreenLight};
+            if (nome.starts_with("aristotle")) return std::pair{std::string("Aristóteles"), Color::Yellow};
+            if (nome.starts_with("schopenhauer")) return std::pair{std::string("Schopenhauer"), Color::MagentaLight};
+            return std::pair{nome, Color::Default};
+        };
+
+        Elements linhas;
+        for (const auto &mensagem : mensagens)
+        {
+            if (!linhas.empty())
+                linhas.push_back(text(""));
+            if (!mensagem.participante.empty())
+            {
+                const auto [nome, cor] = nomeCor(mensagem.participante);
+                const auto separador = mensagem.participante.find(" — ");
+                const auto sufixo = separador == std::string::npos ? "" : mensagem.participante.substr(separador);
+                linhas.push_back(hbox({text(nome) | bold | color(cor), text(sufixo)}));
+            }
+            linhas.push_back(std::make_shared<TextoSemCor>(
+                terminal_markdown::render(mensagem.markdown.document())));
+        }
         if (linhas.empty())
             linhas.push_back(text("Aguardando a discussão..."));
 
@@ -169,11 +283,10 @@ int AgoraTerminal::executarLeitor(const std::string &caminho)
             separator(),
             text("Setas, Page Up/Down ou roda do mouse: rolar | Q: fechar"),
             sair->Render() | center,
-        }) | borderRounded;
-    });
+        }) | borderRounded; });
 
     auto eventos = CatchEvent(interface, [&](Event evento)
-    {
+                              {
         if (evento == Event::Character('q') || evento == Event::Character('Q') ||
             evento == Event::Escape)
         {
@@ -202,8 +315,7 @@ int AgoraTerminal::executarLeitor(const std::string &caminho)
             posicao = 1.0f;
             return true;
         }
-        return false;
-    });
+        return false; });
 
     tela.TrackMouse(true);
     tela.Loop(eventos);
