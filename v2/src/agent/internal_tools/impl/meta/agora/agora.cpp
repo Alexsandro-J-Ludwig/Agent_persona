@@ -2,13 +2,15 @@
 #include "agoraPrompts.hpp"
 #include "agoraResearch.hpp"
 #include "agoraTerminal.hpp"
+#include "agoraStream.hpp"
 #include "src/logging/logger.h"
 
 namespace
 {
     bool isBlank(const std::string &s)
     {
-        return std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isspace(c); });
+        return std::all_of(s.begin(), s.end(), [](unsigned char c)
+                           { return std::isspace(c); });
     }
 }
 
@@ -34,11 +36,12 @@ ToolResult InternalTools::agora(const std::string &arguments)
     int currentRound = 0;
     int currentEmptyRound = 0;
     int currentErrorRound = 0;
+    bool defenseHeard = false;
+    bool opponentHeard = false;
 
     std::string discussion;
     std::string judgeVeredict;
     std::string moderatorFeedback;
-
 
     try
     {
@@ -72,7 +75,7 @@ ToolResult InternalTools::agora(const std::string &arguments)
             ~EncerramentoTerminal() { AgoraTerminal::encerrar(); }
         } encerramentoTerminal;
 
-        // Mantém o mesmo modelo durante toda a discussão.
+        // O agente conduz a discussão. O juiz usa o modelo Think.
         const auto model = getModel(ModelRole::Agent);
 
         discussion = std::format(
@@ -98,11 +101,8 @@ ToolResult InternalTools::agora(const std::string &arguments)
             {
                 try
                 {
-                    const std::string verdict = Llama::content(
-                        llama.generate(
-                            model,
-                            Prompts::judge_prompt(judgeVeredict),
-                            true));
+                    const std::string verdict = gerarFalaAgora(
+                        llama, getModel(ModelRole::Think), Prompts::judge_prompt(topic, judgeVeredict), "judge", true);
 
                     if (isBlank(verdict))
                     {
@@ -116,7 +116,6 @@ ToolResult InternalTools::agora(const std::string &arguments)
                     Log::write(
                         "ÁGORA",
                         "[JUDGE] Veredito:\n" + verdict);
-                    AgoraTerminal::registrar("\n[JUIZ] VEREDITO:\n" + verdict);
 
                     Log::write(
                         "ÁGORA",
@@ -185,13 +184,11 @@ ToolResult InternalTools::agora(const std::string &arguments)
                         currentRound + 1,
                         maxRounds));
 
+                // O moderador responde em JSON para a lógica interna da Ágora.
                 const std::string response = Llama::content(
                     llama.generate(
                         model,
-                        Prompts::moderator_prompt(
-                            moderatorContext,
-                            currentRound + 1,
-                            maxRounds),
+                        Prompts::moderator_prompt(topic, moderatorContext),
                         false));
 
                 // Verifica respostas vazias.
@@ -249,6 +246,16 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 instruction =
                     jsonResponse.at("instruction").get<std::string>();
 
+                // Uma convocação prematura não consome tentativas nem encerra o debate.
+                if (nextSpeaker == "judge" && (!defenseHeard || !opponentHeard))
+                {
+                    nextSpeaker = !defenseHeard ? "defense" : "opponent";
+                    reason = "Falta ouvir uma das posições sobre a pergunta original.";
+                    instruction = !defenseHeard
+                        ? "Formule a tese mais defensável sobre a questão central e justifique seu alcance."
+                        : "Examine a tese da defesa e apresente a objeção mais forte à sua justificativa.";
+                }
+
                 Log::write(
                     "ÁGORA",
                     std::format(
@@ -258,24 +265,19 @@ ToolResult InternalTools::agora(const std::string &arguments)
                         nextSpeaker,
                         reason,
                         instruction));
-                AgoraTerminal::registrar(std::format(
-                    "\n[MODERADOR] Próximo participante: {}\nMotivo: {}\nInstrução: {}\n",
+                // Exibe somente os campos já validados, uma vez e em formato legível.
+                AgoraTerminal::iniciarFala("moderator");
+                AgoraTerminal::registrarFragmento(std::format(
+                    "**Próximo participante:** {}\n\n"
+                    "**Motivo:** {}\n\n"
+                    "**Instrução:** {}",
                     nextSpeaker, reason, instruction));
+                AgoraTerminal::terminarFala();
 
                 // ================= JUIZ =================
 
                 if (nextSpeaker == "judge")
-                {
-                    // Impede que o debate termine sem participação.
-                    if (currentRound == 0)
-                    {
-                        throw std::runtime_error(
-                            "O juiz não pode ser convocado antes "
-                            "de existir uma discussão.");
-                    }
-
                     return conclude(reason);
-                }
 
                 // ================= PARTICIPANTES =================
 
@@ -292,12 +294,12 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 if (nextSpeaker == "defense")
                 {
                     prompt =
-                        Prompts::defense_prompt(participantContext);
+                        Prompts::defense_prompt(topic, participantContext);
                 }
                 else if (nextSpeaker == "opponent")
                 {
                     prompt =
-                        Prompts::opponent_prompt(participantContext);
+                        Prompts::opponent_prompt(topic, participantContext);
                 }
                 else if (nextSpeaker == "researcher")
                 {
@@ -311,9 +313,9 @@ ToolResult InternalTools::agora(const std::string &arguments)
                             instruction));
 
                     researchEvidence = research;
-                    AgoraTerminal::registrar("\n[PESQUISA] Evidências coletadas:\n" + research);
 
                     prompt = Prompts::researcher_prompt(
+                        topic,
                         std::format(
                             "{}\n\n"
                             "EVIDÊNCIAS COLETADAS NA INTERNET:\n{}",
@@ -323,17 +325,17 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 else if (nextSpeaker == "socrates")
                 {
                     prompt =
-                        Prompts::socrates_prompt(participantContext);
+                        Prompts::socrates_prompt(topic, participantContext);
                 }
                 else if (nextSpeaker == "aristotle")
                 {
                     prompt =
-                        Prompts::aristotle_prompt(participantContext);
+                        Prompts::aristotle_prompt(topic, participantContext);
                 }
                 else if (nextSpeaker == "schopenhauer")
                 {
                     prompt =
-                        Prompts::schopenhauer_prompt(participantContext);
+                        Prompts::schopenhauer_prompt(topic, participantContext);
                 }
                 else
                 {
@@ -347,11 +349,8 @@ ToolResult InternalTools::agora(const std::string &arguments)
                         "[{}] Iniciando participação.",
                         nextSpeaker));
 
-                const std::string participantResponse = Llama::content(
-                    llama.generate(
-                        model,
-                        prompt,
-                        false));
+                const std::string participantResponse = gerarFalaAgora(
+                    llama, model, prompt, nextSpeaker);
 
                 if (isBlank(participantResponse))
                 {
@@ -363,26 +362,25 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 // ================= HISTÓRICO =================
 
                 ++currentRound;
+                defenseHeard |= nextSpeaker == "defense";
+                opponentHeard |= nextSpeaker == "opponent";
 
+                // O histórico preserva a ordem das falas sem revelar contadores aos modelos.
                 discussion += std::format(
-                    "\n"
-                    "========== RODADA {} ==========\n"
+                    "\n========== FALA ==========\n"
                     "PARTICIPANTE: {}\n"
                     "MOTIVO DA CONVOCAÇÃO: {}\n"
                     "INSTRUÇÃO: {}\n"
                     "ARGUMENTO:\n{}\n",
-                    currentRound,
                     nextSpeaker,
                     reason,
                     instruction,
                     participantResponse);
 
                 judgeVeredict += std::format(
-                    "\n"
-                    "========== RODADA {} ==========\n"
+                    "\n========== FALA ==========\n"
                     "PARTICIPANTE: {}\n"
                     "ARGUMENTO:\n{}\n",
-                    currentRound,
                     nextSpeaker,
                     participantResponse);
 
@@ -401,9 +399,6 @@ ToolResult InternalTools::agora(const std::string &arguments)
                         "[{}] {}\n",
                         nextSpeaker,
                         participantResponse));
-                AgoraTerminal::registrar(std::format(
-                    "\n[RODADA {} - {}]\n{}\n",
-                    currentRound, nextSpeaker, participantResponse));
 
                 // Uma rodada válida reinicia os contadores.
                 currentErrorRound = 0;
@@ -416,7 +411,7 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 AgoraTerminal::registrar(std::string("\n[ERRO] ") + e.what());
 
                 moderatorFeedback = std::format(
-                    "Ocorreu um erro na rodada anterior: {}\n"
+                    "A tentativa anterior falhou: {}\n"
                     "Selecione um participante válido e retorne "
                     "exclusivamente o JSON solicitado.",
                     e.what());
