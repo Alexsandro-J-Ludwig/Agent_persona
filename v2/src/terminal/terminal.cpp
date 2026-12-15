@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "src/agent/internal_tools/impl/meta/agora/agoraTerminal.hpp"
 
 #include <algorithm>
 using namespace ftxui;
@@ -119,7 +120,13 @@ void TerminalDisplay::run(SubmitCallback onSubmit)
         sideRenderer,
         &sideSplitSize);
 
+    auto agoraButton = Button("Abrir discussão da Ágora", [this]
+                              {
+        if (!AgoraTerminal::abrir())
+            setStatus("Não foi possível abrir o terminal da Ágora. Veja os logs.");
+    });
     auto layout = Container::Vertical({sideLayout,
+                                       agoraButton,
                                        input});
     // Permite rolar mesmo quando o input está focado.
     auto events = CatchEvent(
@@ -200,6 +207,9 @@ if (audioEnabled.load())
     if (showCommands)
         elements.push_back(commandView());
 
+    if (AgoraTerminal::disponivel())
+        elements.push_back(agoraButton->Render());
+
     elements.push_back(input->Render());
     elements.push_back(ts->Render());
     elements.push_back(statusBar->Render());
@@ -218,6 +228,9 @@ if (showResearch.load())
 
     if (showCommands)
         elements.push_back(commandView());
+
+    if (AgoraTerminal::disponivel())
+        elements.push_back(agoraButton->Render());
 
     elements.push_back(input->Render());
     elements.push_back(ts->Render());
@@ -238,6 +251,9 @@ if (showResearch.load())
     // Comandos opcionais.
     if (showCommands)
         elements.push_back(commandView());
+
+    if (AgoraTerminal::disponivel())
+        elements.push_back(agoraButton->Render());
 
     // Entrada fixa.
     elements.push_back(
@@ -261,11 +277,14 @@ if (showResearch.load())
     input->TakeFocus();
     voiceAnimation = std::jthread([this](std::stop_token stop)
                                   {
+        bool agoraDisponivel = AgoraTerminal::disponivel();
         while (!stop.stop_requested())
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(40));
-            if (!stop.stop_requested() && audioEnabled.load())
+            const bool atual = AgoraTerminal::disponivel();
+            if (!stop.stop_requested() && (audioEnabled.load() || atual != agoraDisponivel))
                 screen.PostEvent(Event::Custom);
+            agoraDisponivel = atual;
         } });
     screen.Loop(renderer);
     voiceAnimation.request_stop();
