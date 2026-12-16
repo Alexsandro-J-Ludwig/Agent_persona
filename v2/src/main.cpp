@@ -38,16 +38,16 @@ int main(int argc, char **argv)
     }
 
     // Escolhe a interface de acordo com o sistema operacional.
-#ifdef _WIN32
-    WinUiView view;
-    view.main();
-#else
-    {
-        TerminalDisplay terminal;
-        Chat chat(terminal);
-        chat.run();
-    }
-#endif
+    // #ifdef _WIN32
+    // WinUiView view;
+    // view.main();
+    // #else
+    //{
+    TerminalDisplay terminal;
+    Chat chat(terminal);
+    chat.run();
+    //}
+    // #endif
     Log::write("SYSTEM", "Aplicação encerrada.");
     std::cerr.rdbuf(old_cerr);
 

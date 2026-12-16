@@ -98,7 +98,7 @@ std::string Orquestrador::run(
     if (manager.getHistory().empty())
         manager.createHistory(role, thinking);
 
-    manager.compressIfNeeded(role);
+    manager.beginRequest();
     manager.stripOldThinking();
     if (!prompt.empty())
         manager.addHistory("user", prompt);
@@ -129,6 +129,9 @@ std::string Orquestrador::run(
 
         for (const auto &msg : drainPending())
             manager.addHistory("user", msg);
+
+        // A transferência pode mudar o limite entre duas chamadas da mesma tarefa.
+        manager.compressIfNeeded(role);
 
         speech.resume();
 
