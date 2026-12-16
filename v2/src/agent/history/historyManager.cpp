@@ -33,6 +33,7 @@ void HistoryManager::createHistory(
     const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
     history.clear();
+    currentRequestStart = 1;
 
     history.push_back({{"role", "system"},
                        {"content", systemPrompt}});
@@ -124,26 +125,38 @@ void HistoryManager::stripOldThinking()
         m.erase("thinking");
 }
 
+void HistoryManager::beginRequest()
+{
+    // A solicitação ativa pode conter várias mensagens e chamadas de ferramentas.
+    currentRequestStart = history.size();
+}
+
 void HistoryManager::compressIfNeeded(ModelRole role)
 {
     const std::size_t estTokens = static_cast<std::size_t>(estimateChars() / 3.5);
-    // ====== O AGENT COMPRIME EM 512K; OS DEMAIS MANTÊM SUA POLÍTICA ======
-    const std::size_t limit = role == ModelRole::Agent
-                                  ? Config::agentCompressionTokens
-                                  : static_cast<std::size_t>(getModel(role).num_ctx * 0.7);
+    const std::size_t limit = Config::compressionTokens(role);
 
-    if (estTokens >= limit)
-        compressor();
+    if (limit == 0)
+        throw std::runtime_error("O contexto do modelo de chat não está configurado.");
+    if (estTokens < limit)
+        return;
+
+    // Mantém intacta toda a solicitação ativa, inclusive chamadas e resultados.
+    const std::size_t end = currentRequestStart;
+    if (end <= 1)
+        throw std::runtime_error("O contexto atual excedeu o limite de compressão e não há histórico anterior para resumir.");
+
+    compressor(end, limit);
 }
 
 // ===========================================================
 // Comprensao de contexto
 // ===========================================================
-void HistoryManager::compressor()
+void HistoryManager::compressor(std::size_t end, std::size_t limit)
 {
     std::vector<Llama::json> messages(
         history.begin() + 1,
-        history.end());
+        history.begin() + end);
 
     auto summary = tools.execute(
                             ToolCaller::System,
@@ -157,13 +170,26 @@ void HistoryManager::compressor()
     if (summary.output.find_first_not_of(" \t\r\n") == std::string::npos)
         throw std::runtime_error("O compressor retornou um resumo vazio.");
 
-    history.erase(
-        history.begin() + 1,
-        history.end());
+    // Valida o tamanho antes de substituir as mensagens, para não perder o histórico em caso de falha.
+    std::size_t remainingChars = history.front().value("content", "").size() +
+                                 std::string("Conversation recap (historical context):\n").size() +
+                                 summary.output.size();
+    for (std::size_t i = end; i < history.size(); ++i)
+    {
+        remainingChars += history[i].value("content", "").size();
+        if (history[i].contains("tool_calls"))
+            remainingChars += history[i]["tool_calls"].dump().size();
+    }
+    if (static_cast<std::size_t>(remainingChars / 3.5) >= limit)
+        throw std::runtime_error("O contexto ainda excede o limite estimado após a compressão.");
+
+    history.erase(history.begin() + 1, history.begin() + end);
 
     // ------ Keep the conversation recap outside the initial system message. ------
-    history.push_back({{"role", "user"},
-                       {"content", "Conversation recap (historical context):\n" + summary.output}});
+    history.insert(history.begin() + 1,
+                   Llama::json{{"role", "user"},
+                               {"content", "Conversation recap (historical context):\n" + summary.output}});
+    currentRequestStart = 2;
 
     std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
               << "[History] Role: user\n"

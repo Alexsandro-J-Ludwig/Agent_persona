@@ -20,6 +20,7 @@ public:
     void alterSystemHistory(ModelRole role, bool thinking, bool toolsEnabled = true);
     void audioIsActive(bool audio);
     void stripOldThinking();
+    void beginRequest();
 
     void addHistory(const std::string &role,
                     const std::string &message,
@@ -35,10 +36,11 @@ public:
 private:
     InternalTools &tools;
 
-    void compressor();
+    void compressor(std::size_t end, std::size_t limit);
     std::size_t estimateChars() const;
 
     std::vector<Llama::json> history;
+    std::size_t currentRequestStart = 1;
     const Config::Properties properties;
 };
 
