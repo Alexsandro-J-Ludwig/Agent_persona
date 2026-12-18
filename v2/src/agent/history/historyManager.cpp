@@ -1,10 +1,27 @@
 #include "historyManager.h"
-#include "..\..\configs\agent\contextconfig.h"
+#include "src/configs/agent/contextconfig.h"
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
 namespace
 {
+    std::string historyText(const Llama::json &message)
+    {
+        const auto &content = message.at("content");
+        if (content.is_string())
+            return content.get<std::string>();
+
+        std::string text;
+        for (const auto &part : content)
+        {
+            if (part.at("type") == "text")
+                text += part.at("text").get_ref<const std::string &>();
+            else
+                text += "\n[Imagem anexada]\n";
+        }
+        return text;
+    }
+
     std::string runtimeContext()
     {
 #ifdef _WIN32
@@ -28,7 +45,7 @@ namespace
 }
 
 void HistoryManager::createHistory(
-    ModelRole role, bool thinking)
+    ModelRole role, std::string_view thinking)
 {
     const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
@@ -40,7 +57,7 @@ void HistoryManager::createHistory(
 }
 
 void HistoryManager::alterSystemHistory(
-    ModelRole role, bool thinking, bool toolsEnabled)
+    ModelRole role, std::string_view thinking, bool toolsEnabled)
 {
     if (history.empty())
         return;
@@ -82,11 +99,28 @@ std::size_t HistoryManager::estimateChars() const
     std::size_t total = 0;
     for (const auto &msg : history)
     {
-        total += msg.value("content", "").size();
+        total += historyText(msg).size();
         if (msg.contains("tool_calls"))
             total += msg["tool_calls"].dump().size();
     }
     return total;
+}
+
+void HistoryManager::addUserMessage(const Request &request)
+{
+    if (request.attachments.empty())
+        addHistory("user", request.prompt);
+    else
+        history.push_back(Llama::userMessage(request));
+}
+
+void HistoryManager::restoreHistory(std::vector<Llama::json> messages)
+{
+    if (!messages.empty())
+        messages.insert(messages.begin(), Llama::json{{"role", "system"}, {"content", ""}});
+
+    history.swap(messages);
+    currentRequestStart = 1;
 }
 
 void HistoryManager::addHistory(
@@ -154,14 +188,19 @@ void HistoryManager::compressIfNeeded(ModelRole role)
 // ===========================================================
 void HistoryManager::compressor(std::size_t end, std::size_t limit)
 {
-    std::vector<Llama::json> messages(
-        history.begin() + 1,
-        history.begin() + end);
+    auto messages = Llama::json::array();
+    for (std::size_t i = 1; i < end; ++i)
+    {
+        if (history[i].at("content").is_string())
+            messages.push_back(history[i]);
+        else
+            messages.push_back({{"role", history[i].at("role")}, {"content", historyText(history[i])}});
+    }
 
     auto summary = tools.execute(
                             ToolCaller::System,
                             "compressor",
-                            Llama::json(messages).dump())
+                            messages.dump())
                        .get();
 
     if (!summary.success)
@@ -176,7 +215,7 @@ void HistoryManager::compressor(std::size_t end, std::size_t limit)
                                  summary.output.size();
     for (std::size_t i = end; i < history.size(); ++i)
     {
-        remainingChars += history[i].value("content", "").size();
+        remainingChars += historyText(history[i]).size();
         if (history[i].contains("tool_calls"))
             remainingChars += history[i]["tool_calls"].dump().size();
     }

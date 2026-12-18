@@ -3,12 +3,10 @@
 
 #include "src/agent/orchestrator/agentOrchestrator.h"
 #include "src/agent/memory/memory.h"
-#include "src/terminal/terminal.h"
-
-// A interface de terminal continua atendendo ao controlador de chat existente.
-using IChatView = TerminalDisplay;
+#include "src/chat/iChatView.hpp"
 
 #include <optional>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <cstdint>
@@ -23,8 +21,11 @@ private:
     int32_t chatID = 0;
 
     std::thread ai_thread;
+    std::mutex workerMutex;
 
-    void sendMessage(const std::string &prompt);
+    void onSend(const std::string prompt, std::vector<Attachment> attachments);
+    void sendMessage(const Request &request);
+    nlohmann::json chatControl(const std::string &action, int32_t id);
 
 public:
     explicit Chat(IChatView &view) : terminal(view) {}

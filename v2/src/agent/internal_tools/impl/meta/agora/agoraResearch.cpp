@@ -145,8 +145,7 @@ namespace
                 const std::string query = Llama::content(
                     llama.generate(
                         model,
-                        Prompts::search_prompt(searchContext),
-                        false));
+                        Prompts::search_prompt(searchContext)));
 
                 if (isBlank(query))
                 {
@@ -192,8 +191,7 @@ namespace
                 const std::string rankedUrls = Llama::content(
                     llama.generate(
                         model,
-                        Prompts::rank_sources_prompt(request, urls),
-                        false));
+                        Prompts::rank_sources_prompt(request, urls)));
 
                 Log::write(
                     "ÁGORA",

@@ -374,6 +374,47 @@ namespace ToolSchemas
             json::array({"path"}));
     }
 
+    inline json inspectUI()
+    {
+        json actionType = prop("string", "Action to execute in batch: click_selector, click, type, press_key, set_files, scroll, read_text, extract_html, eval_js or wait_ms.");
+        actionType["enum"] = {"click_selector", "click", "type", "press_key", "set_files", "scroll", "read_text", "extract_html", "eval_js", "wait_ms"};
+
+        json filesProp = {
+            {"type", "array"},
+            {"description", "File paths for set_files action (e.g. images or PDFs)."},
+            {"items", nonempty("Absolute file path.")}};
+
+        json actionItem = {
+            {"type", "object"},
+            {"properties", {{"type", actionType}, {"selector", prop("string", "CSS selector for click_selector, type, set_files, scroll, read_text or extract_html.")}, {"text", prop("string", "Text for type, key for press_key, or JS snippet for eval_js.")}, {"files", filesProp}, {"x", prop("number", "X viewport coordinate for click or scroll.")}, {"y", prop("number", "Y viewport coordinate for click or scroll.")}, {"ms", integer("Wait time in milliseconds for wait_ms.", 0, 10000, 250)}}},
+            {"required", {"type"}},
+            {"additionalProperties", false}};
+
+        json actions = {
+            {"type", "array"},
+            {"description", "Batch of UI actions to run in a single browser session before auditing."},
+            {"items", actionItem}};
+
+        json selectors = {
+            {"type", "array"},
+            {"description", "CSS selectors to measure with getBoundingClientRect()."},
+            {"items", nonempty("CSS selector.")}};
+
+        return makeTool("inspectUI",
+                        "Inspect a rendered HTML/CSS/JS page using a live headless browser CDP session. "
+                        "Runs optional batched actions, returns DOM bounding boxes and console errors, "
+                        "and optionally captures a PNG screenshot for visual verification. "
+                        "Prefer DOM rects and batching over repeated screenshot loops. "
+                        "Example: {\"url\":\"file:///C:/Users/alex/AppData/Local/agent/workspace/interface/index.html\",\"width\":1920,\"height\":1080,\"screenshot\":true}.",
+                        {{"url", nonempty("Page URL, e.g. file:///... or http://127.0.0.1:.../.")},
+                         {"width", integer("Viewport width in pixels.", 320, 7680, 1920)},
+                         {"height", integer("Viewport height in pixels.", 240, 4320, 1080)},
+                         {"screenshot", prop("boolean", "Capture PNG screenshot in base64 when true.")},
+                         {"selectors", selectors},
+                         {"actions", actions}},
+                        {"url"});
+    }
+
     inline const std::vector<ToolGroup> &groups()
     {
         static const std::vector<ToolGroup> g = {
@@ -381,7 +422,8 @@ namespace ToolSchemas
              json::array({searchFiles(), listDirectory(), readFile(), readPDF()})},
             {"filesystem_write", "Create/edit/copy/delete INSIDE the workspace. copyFile may read an external source. These write restrictions do not limit filesystem_read.",
              json::array({makeDir(), writeFile(), editFile(), deleteFile(), copyFile(), editSection()})},
-            {"web", "Search the web and retrieve cleaned page text, not local files or an interactive browser.", json::array({getUrls(), getHTML()})},
+            {"web", "Search the web, retrieve cleaned page text, or inspect/interact with a rendered page via CDP.",
+             json::array({getUrls(), getHTML(), inspectUI()})},
             {"fact", "Persistent user and project knowledge: recall before rediscovery and save verified repository findings without duplicates. Separate from recorded chat history.",
              json::array({rememberFact(), forgetFact(), searchFacts(), listFacts()})},
             {"utils", "Arithmetic on two numbers.", json::array({calculator()})},

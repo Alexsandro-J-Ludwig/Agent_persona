@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <json.hpp>
 #include <array>
@@ -10,6 +11,7 @@
 
 #include "src/configs/models/models.h"
 #include "src/configs/http/httplibconfig.h"
+#include "src/chat/chatRequest.hpp"
 
 // Retorna texto e um array de chamadas de funcoes
 struct ChatResult
@@ -33,23 +35,24 @@ public:
     json generate(
         const Model &model,
         const std::string &prompt,
-        bool thinking = false);
+        std::string_view thinking = "off");
 
     json chat(
         const Model &model,
         const std::vector<json> &history,
         const std::string &prompt,
-        bool thinking = false);
+        std::string_view thinking = "off");
 
     // Extrai conteúdo textual do formato nativo, tratando campos ausentes ou nulos.
     static std::string content(const json &response);
+    static json userMessage(const Request &request);
 
     ChatResult chatStream(
         const Model &model,
         const std::vector<json> &history,
         StreamCallback callback,
         ThinkCallback thinkCallback,
-        bool thinking = false,
+        std::string_view thinking = "off",
         const json &tools = json::array());
 
 private:

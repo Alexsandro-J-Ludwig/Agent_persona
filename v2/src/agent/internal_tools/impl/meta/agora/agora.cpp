@@ -102,7 +102,7 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 try
                 {
                     const std::string verdict = gerarFalaAgora(
-                        llama, getModel(ModelRole::Think), Prompts::judge_prompt(topic, judgeVeredict), "judge", true);
+                        llama, getModel(ModelRole::Think), Prompts::judge_prompt(topic, judgeVeredict), "judge", "high");
 
                     if (isBlank(verdict))
                     {
@@ -188,8 +188,7 @@ ToolResult InternalTools::agora(const std::string &arguments)
                 const std::string response = Llama::content(
                     llama.generate(
                         model,
-                        Prompts::moderator_prompt(topic, moderatorContext),
-                        false));
+                        Prompts::moderator_prompt(topic, moderatorContext)));
 
                 // Verifica respostas vazias.
                 if (isBlank(response))

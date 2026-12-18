@@ -1,6 +1,7 @@
 #include "memory.h"
 #include "definitions.h"
 #include "src/agent/internal_tools/internalTools.h"
+#include <json.hpp>
 #include <iostream>
 
 bool Memory::initialize(InternalTools &t)
@@ -277,7 +278,7 @@ FactResult Memory::listFact(int32_t limit)
     return {0, true, out.empty() ? "Nenhum fato salvo" : out, ""};
 }
 
-MemoryResult Memory::loadChat(int32_t chatID, int32_t limit)
+MemoryResult Memory::loadChat(int32_t chatID, int32_t limit, ChatFormat format)
 {
     std::lock_guard<std::mutex> lock(mtx);
     if (!db || !chatExists(chatID))
@@ -294,17 +295,30 @@ MemoryResult Memory::loadChat(int32_t chatID, int32_t limit)
         return {chatID, false, "", sqlite3_errmsg(db)};
 
     sqlite3_bind_int(stmt, 1, chatID);
-    sqlite3_bind_int(stmt, 2, limit > 0 ? limit : 50);
+    sqlite3_bind_int(stmt, 2, limit > 0 ? limit : (format == ChatFormat::Json ? -1 : 50));
 
     std::string out;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
-        out += columnText(stmt, 0) + ": " + columnText(stmt, 1) + "\n";
+    auto rows = nlohmann::json::array();
+    int step;
+    while ((step = sqlite3_step(stmt)) == SQLITE_ROW)
+    {
+        const auto role = columnText(stmt, 0);
+        const auto content = columnText(stmt, 1);
+        if (format == ChatFormat::Json)
+            rows.push_back({{"role", role}, {"content", content}});
+        else
+            out += role + ": " + content + "\n";
+    }
     sqlite3_finalize(stmt);
 
+    if (step != SQLITE_DONE)
+        return {chatID, false, "", sqlite3_errmsg(db)};
+    if (format == ChatFormat::Json)
+        out = rows.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     return {chatID, true, out, ""};
 }
 
-MemoryResult Memory::listChats()
+MemoryResult Memory::listChats(ChatFormat format)
 {
     std::lock_guard<std::mutex> lock(mtx);
     if (!db)
@@ -317,11 +331,23 @@ MemoryResult Memory::listChats()
         return {0, false, "", sqlite3_errmsg(db)};
 
     std::string out;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
-        out += "[" + std::to_string(sqlite3_column_int(stmt, 0)) + "] " +
-               columnText(stmt, 1) + " (" + columnText(stmt, 2) + ")\n";
+    auto rows = nlohmann::json::array();
+    int step;
+    while ((step = sqlite3_step(stmt)) == SQLITE_ROW)
+    {
+        const auto id = sqlite3_column_int(stmt, 0);
+        const auto title = columnText(stmt, 1);
+        if (format == ChatFormat::Json)
+            rows.push_back({{"id", id}, {"title", title}});
+        else
+            out += "[" + std::to_string(id) + "] " + title + " (" + columnText(stmt, 2) + ")\n";
+    }
     sqlite3_finalize(stmt);
 
+    if (step != SQLITE_DONE)
+        return {0, false, "", sqlite3_errmsg(db)};
+    if (format == ChatFormat::Json)
+        out = rows.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     return {0, true, out.empty() ? "Nenhum chat" : out, ""};
 }
 

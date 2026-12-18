@@ -1,24 +1,33 @@
 #include "models.h"
 
-const std::array<Model, MODEL_COUNT> MODEL_LIST =
-    /*
-        // =========== LOCAL =================
-        {{{
-              "beam:cloud",
-              ModelRole::Agent,
-              ModelBackend::LlmServer,
-              1048576,
-              131072,
-              30 * MINUTE,
-          },
-          {"beam:cloud",
-           ModelRole::Think,
-           ModelBackend::LlmServer,
-           1048576,
-           131072,
-           0},
+const std::vector<Model> MODEL_LIST = {
 
-           */
+        // =========== LOCAL =================
+        {
+          "qwen3.5-9b",
+          ModelRole::Agent,
+          ModelBackend::LlmServer,
+          262144,
+          16384,
+          {"off", "low", "medium", "high", "max"},
+          30 * MINUTE,
+      },
+      {"qwen4",
+       ModelRole::Coder,
+       ModelBackend::LlmServer,
+       65536,
+       16384,
+       {"off", "low", "high", "xhigh"},
+       0},
+      {"gpt-oss",
+       ModelRole::Think,
+       ModelBackend::LlmServer,
+       16384,
+       16384,
+       {"off", "low", "medium", "high", "max"},
+       0},
+
+           /*
     // ============ REMOTE ==================
     {{{
           "qwen3.5-9b:LATEST",
@@ -40,12 +49,14 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
        131072,
        16384,
        0},
+       */
 
       {"libs/piper/piper-models/pt_BR-faber-medium.onnx",
        ModelRole::TTS,
        ModelBackend::TTSService,
        0,
        0,
+       {},
        0,
        TTSConfig{
            22050,  // model_rate
@@ -54,7 +65,7 @@ const std::array<Model, MODEL_COUNT> MODEL_LIST =
            0.667f, // noise_scale (fala mais firme e menos cantada)
            0.8f,   // noise_w
            0.15f   // sentence_silence (apenas 50ms de pausa entre frases para não ficar robótico!)
-       }}}};
+       }}};
 
 Model getModel(ModelRole role)
 {
@@ -71,5 +82,5 @@ Model getModel(ModelRole role)
 extern "C" MODEL_EXPORT const Model *getModelExport(ModelRole role)
 {
     const auto index = static_cast<std::size_t>(role);
-    return index < MODEL_COUNT ? &MODEL_LIST[index] : nullptr;
+    return index < MODEL_LIST.size() ? &MODEL_LIST[index] : nullptr;
 }

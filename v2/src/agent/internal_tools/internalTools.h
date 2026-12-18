@@ -114,8 +114,9 @@ private:
     ToolResult verifyResponse(const std::string &arguments);
     ToolResult agora(const std::string &arguments);
     ToolResult readPDF(const std::string &arguments);
+    ToolResult inspectUI(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 29> TOOLS =
+    inline static const std::array<ToolInfo, 30> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -129,6 +130,7 @@ private:
           {"getUrls", ToolCaller::Model, &InternalTools::getUrls},
           {"getHTML", ToolCaller::Model, &InternalTools::getHTML},
           {"readPDF", ToolCaller::Model, &InternalTools::readPDF},
+          {"inspectUI", ToolCaller::Model, &InternalTools::inspectUI},
           {"makeDir", ToolCaller::Model, &InternalTools::makeDir},
           {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
           {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},

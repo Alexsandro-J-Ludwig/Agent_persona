@@ -9,10 +9,19 @@ namespace
 {
     using json = nlohmann::json;
 
-    json requestBody(const Model &model, const json &messages, bool stream, bool thinking)
+    json requestBody(const Model &model, const json &messages, bool stream, std::string_view thinking)
     {
+        if (!supportsThinkingLevel(model.think_tags, thinking))
+            throw std::invalid_argument("Nível de raciocínio incompatível com " + model.name);
+
         // keep_alive e num_ctx eram opções do Ollama; o servidor llama.cpp administra o modelo e seu contexto.
-        json body = {{"model", model.name}, {"messages", messages}, {"stream", stream}, {"chat_template_kwargs", {{"enable_thinking", thinking}}}};
+        json body = {
+            {"model", model.name},
+            {"messages", messages},
+            {"stream", stream},
+            {"reasoning_effort", std::string(thinking == "off" ? "none" : thinking)},
+            {"chat_template_kwargs", {{"enable_thinking", thinking != "off"}}},
+        };
         if (model.num_predict > 0)
             body["max_tokens"] = model.num_predict;
         return body;
@@ -34,7 +43,7 @@ Llama::Llama() : client(Config::createHttpClient())
     client->set_write_timeout(60, 0);
 }
 
-Llama::json Llama::generate(const Model &model, const std::string &prompt, bool thinking)
+Llama::json Llama::generate(const Model &model, const std::string &prompt, std::string_view thinking)
 {
     return chat(
         model,
@@ -44,7 +53,7 @@ Llama::json Llama::generate(const Model &model, const std::string &prompt, bool 
 }
 
 Llama::json Llama::chat(const Model &model, const std::vector<json> &messages,
-                        const std::string &prompt, bool thinking)
+                        const std::string &prompt, std::string_view thinking)
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name + " | streaming=não");
@@ -87,18 +96,47 @@ std::string Llama::content(const json &response)
                : std::string{};
 }
 
+Llama::json Llama::userMessage(const Request &request)
+{
+    std::string text = request.prompt;
+    auto images = json::array();
+
+    for (const auto &attachment : request.attachments)
+    {
+        if (attachment.mime == "text/plain")
+        {
+            text += "\n\nArquivo: " + attachment.name + "\n" + attachment.data;
+        }
+        else if (attachment.mime == "image/jpeg")
+        {
+            images.push_back({
+                {"type", "image_url"},
+                {"image_url", {{"url", "data:image/jpeg;base64," + attachment.data}}},
+            });
+        }
+    }
+
+    if (images.empty())
+        return {{"role", "user"}, {"content", std::move(text)}};
+
+    if (!text.empty())
+        images.insert(images.begin(), json{{"type", "text"}, {"text", std::move(text)}});
+
+    return {{"role", "user"}, {"content", std::move(images)}};
+}
+
 ChatResult Llama::chatStream(
     const Model &model,
     const std::vector<json>
         &messages,
     StreamCallback callback,
     ThinkCallback thinkCallback,
-    bool thinking,
+    std::string_view thinking,
     const json &tools)
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name +
-                                " | streaming=sim | thinking=" + (thinking ? "sim" : "não") +
+                                " | streaming=sim | thinking=" + std::string(thinking) +
                                 " | ferramentas=" + std::to_string(tools.size()));
     json conversation = messages;
     ChatResult result;
@@ -243,10 +281,10 @@ try
 
         if (current.empty())
         {
-            if (!thinking)
+            if (thinking == "off")
                 throw std::runtime_error(
                     "Geração truncada sem conteúdo; verifique o limite de tokens do llama.cpp.");
-            thinking = false;
+            thinking = "off";
 
             conversation.push_back(
                 {{"role", "user"},

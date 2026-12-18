@@ -13,8 +13,8 @@
 
 struct RoutingDecision
 {
-    ModelRole model;
-    bool thinking;
+    ModelRole model = ModelRole::Agent;
+    std::string thinking = "off";
     bool audio = false;
 };
 
@@ -31,11 +31,13 @@ public:
     
     using json = nlohmann::json;
 
-    std::tuple<ModelRole, bool, bool, std::string> route(const std::string &prompt);
+    std::tuple<ModelRole, std::string, bool, std::string> route(const std::string &prompt);
+    static bool isToolInventoryRequest(std::string_view prompt);
 
 private:
     void applyHeuristic(const std::string &prompt);
     void decideThink(const std::string &prompt);
+    void select(ModelRole role, std::string_view thinking);
     std::pair<bool, std::string> routeDecide(const std::string &prompt);
 
     RoutingDecision agent;

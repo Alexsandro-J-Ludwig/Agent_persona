@@ -16,11 +16,13 @@ class HistoryManager
 public:
     explicit HistoryManager(InternalTools &tools) : tools(tools) {}
 
-    void createHistory(ModelRole role, bool thinking);
-    void alterSystemHistory(ModelRole role, bool thinking, bool toolsEnabled = true);
+    void createHistory(ModelRole role, std::string_view thinking);
+    void alterSystemHistory(ModelRole role, std::string_view thinking, bool toolsEnabled = true);
     void audioIsActive(bool audio);
     void stripOldThinking();
     void beginRequest();
+    void addUserMessage(const Request &request);
+    void restoreHistory(std::vector<Llama::json> messages);
 
     void addHistory(const std::string &role,
                     const std::string &message,
