@@ -52,8 +52,9 @@ public:
         int32_t chatID = 0,
         const std::string &role = "",
         const std::string &message = "");
-    MemoryResult loadChat(int32_t chatID, int32_t limit);
-    MemoryResult listChats();
+    enum class ChatFormat { Text, Json };
+    MemoryResult loadChat(int32_t chatID, int32_t limit, ChatFormat format = ChatFormat::Text);
+    MemoryResult listChats(ChatFormat format = ChatFormat::Text);
     MemoryResult deleteChat(int32_t chatID);
     MemoryResult saveSummary(int32_t chatID, const std::string &summary);
     MemoryResult setChatTitle(int32_t chatID, const std::string &title);

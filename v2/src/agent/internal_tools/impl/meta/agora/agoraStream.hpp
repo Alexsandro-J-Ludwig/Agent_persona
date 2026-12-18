@@ -5,4 +5,4 @@
 // Gera uma resposta enquanto publica seus fragmentos no terminal da Ágora.
 std::string gerarFalaAgora(Llama &llama, const Model &model,
                           const std::string &prompt, const std::string &participante,
-                          bool thinking = false);
+                          std::string_view thinking = "off");

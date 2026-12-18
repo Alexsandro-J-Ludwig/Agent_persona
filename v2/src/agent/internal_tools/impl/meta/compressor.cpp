@@ -81,8 +81,7 @@ UNCERTAINTY AND MISSING INFORMATION
         {
             auto response = llama.generate(
                 getModel(ModelRole::Agent),
-                system,
-                false);
+                system);
 
             std::string summary =
                 Llama::content(response); // O llama.cpp usa choices[].message.content, não o campo response do Ollama.

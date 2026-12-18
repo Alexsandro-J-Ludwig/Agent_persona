@@ -23,9 +23,9 @@ private:
     TaskManager taskManager{tools};
 
     std::mutex pendingMutex;
-    std::deque<std::string> pending;
+    std::deque<Request> pending;
     bool busy = false;
-    std::vector<std::string> drainPending();
+    std::vector<Request> drainPending();
 
 public:
     Orquestrador();
@@ -33,16 +33,19 @@ public:
     std::string run(
         const std::string &prompt,
         ModelRole role,
-        bool thinking,
+        std::string thinking,
         bool audio,
         Llama::StreamCallback onChunk,
         Llama::ThinkCallback thinkChunk,
-        ToolCallback onTool = {});
+        ToolCallback onTool = {},
+        const std::vector<Attachment> &attachments = {});
 
-    std::tuple<ModelRole, bool, bool, std::string> selectModel(
+    std::tuple<ModelRole, std::string, bool, std::string> selectModel(
         const std::string &prompt);
 
-    bool submit(const std::string &msg);
+    bool submit(const Request &request);
+    bool isBusy();
+    void restoreHistory(std::vector<Llama::json> messages);
     bool hasPendingOrRelease();
     void release();
     void interruptSpeech();

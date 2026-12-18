@@ -171,9 +171,6 @@ add_executable(agent
     src/terminal/terminalResearch.cpp
     src/terminal/terminalVoice.cpp
 
-    # WinUi
-    src/winUI/winUI.cpp
-
     # Markdown
     src/markdown/markdownRenderer.cpp
     src/markdown/markdownFtxui.cpp

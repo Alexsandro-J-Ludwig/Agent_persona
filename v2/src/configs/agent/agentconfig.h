@@ -16,7 +16,7 @@ namespace Config
     // ------ Experiment: bypass lazy tool-group activation. ------
     static constexpr bool expose_all_tools = true;
 
-    std::string getSystemPrompt(ModelRole role, bool thinking, bool toolsEnabled) const
+    std::string getSystemPrompt(ModelRole role, std::string_view thinking, bool toolsEnabled) const
     {
       const auto &base = getSystemPrompt(role, thinking);
       const std::string mode = expose_all_tools
@@ -32,15 +32,15 @@ namespace Config
 
     std::string getSystemPrompt(
         ModelRole role,
-        bool thinking) const
+        std::string_view thinking) const
     {
       if (role == ModelRole::Agent)
-        return loadInstruction(thinking ? Instruction::AgentThinking : Instruction::Agent);
+        return loadInstruction(thinking != "off" ? Instruction::AgentThinking : Instruction::Agent);
 
       if (role == ModelRole::Coder)
         return loadInstruction(Instruction::Coder);
 
-      return loadInstruction(thinking ? Instruction::ThinkDeep : Instruction::Think);
+      return loadInstruction(thinking != "off" ? Instruction::ThinkDeep : Instruction::Think);
     }
   };
 

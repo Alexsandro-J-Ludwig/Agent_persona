@@ -5,9 +5,10 @@
 #include <iostream>
 #include "src/logging/logger.h"
 #include "src/agent/internal_tools/impl/meta/agora/agoraTerminal.hpp"
-#include "src/terminal/terminal.h"
 #ifdef _WIN32
 #include "src/winUI/winUI.hpp"
+#else
+#include "src/chat/terminalChatView.hpp"
 #endif
 
 int main(int argc, char **argv)
@@ -38,16 +39,18 @@ int main(int argc, char **argv)
     }
 
     // Escolhe a interface de acordo com o sistema operacional.
-    // #ifdef _WIN32
-    // WinUiView view;
-    // view.main();
-    // #else
-    //{
-    TerminalDisplay terminal;
-    Chat chat(terminal);
+    #ifdef _WIN32
+    WinUiView view;
+    Chat chat(view);
     chat.run();
-    //}
-    // #endif
+#else
+    {
+        TerminalDisplay terminal;
+        TerminalChatView view(terminal);
+        Chat chat(view);
+        chat.run();
+    }
+#endif
     Log::write("SYSTEM", "Aplicação encerrada.");
     std::cerr.rdbuf(old_cerr);
 

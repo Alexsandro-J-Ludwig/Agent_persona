@@ -5,13 +5,38 @@ Router::Router(InternalTools &tools)
 {
 }
 
+bool Router::isToolInventoryRequest(std::string_view prompt)
+{
+    const auto first = prompt.find_first_not_of(" \t\r\n");
+    if (first == std::string_view::npos)
+        return false;
+
+    const auto last = prompt.find_last_not_of(" \t\r\n.?!");
+    if (last == std::string_view::npos)
+        return false;
+
+    std::string text(prompt.substr(first, last - first + 1));
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c)
+                   { return static_cast<char>(std::tolower(c)); });
+
+    return text == "liste todas as suas ferramentas" ||
+           text == "liste suas ferramentas" ||
+           text == "quais são as suas ferramentas" ||
+           text == "quais são suas ferramentas";
+}
+
+void Router::select(ModelRole role, std::string_view thinking)
+{
+    agent.model = role;
+    agent.thinking = supportsThinkingLevel(getModel(role).think_tags, thinking) ? thinking : "off";
+}
+
 // =========================================================
 // Forca o pensmento a partir de mensagens contidas no texto
 // =========================================================
 void Router::applyHeuristic(const std::string &prompt)
 {
-    agent.model = ModelRole::Agent;
-    agent.thinking = false;
+    select(ModelRole::Agent, "off");
 
     std::string texto = prompt;
 
@@ -36,18 +61,15 @@ void Router::applyHeuristic(const std::string &prompt)
 
     if (maiorPeso >= 6)
     {
-        agent.model = ModelRole::Think;
-        agent.thinking = true;
+        select(ModelRole::Think, maiorPeso >= 8 ? "max" : "high");
     }
     else if (maiorPeso >= 4)
     {
-        agent.model = ModelRole::Think;
-        agent.thinking = false;
+        select(ModelRole::Think, "off");
     }
     else if (maiorPeso >= 2)
     {
-        agent.model = ModelRole::Agent;
-        agent.thinking = true;
+        select(ModelRole::Agent, maiorPeso == 3 ? "medium" : "low");
     }
 }
 
@@ -60,8 +82,7 @@ std::pair<bool, std::string> Router::routeDecide(const std::string &prompt)
 
     if (prompt.find("/fast") != std::string::npos)
     {
-        agent.model = ModelRole::Agent;
-        agent.thinking = false;
+        select(ModelRole::Agent, "off");
 
         texto.erase(0, 5);
 
@@ -69,8 +90,7 @@ std::pair<bool, std::string> Router::routeDecide(const std::string &prompt)
     }
     if (prompt.find("/think") != std::string::npos)
     {
-        agent.model = ModelRole::Think;
-        agent.thinking = true;
+        select(ModelRole::Think, "high");
 
         texto.erase(0, 6);
 
@@ -78,8 +98,7 @@ std::pair<bool, std::string> Router::routeDecide(const std::string &prompt)
     }
     if (prompt.find("/Coder") != std::string::npos)
     {
-        agent.model = ModelRole::Coder;
-        agent.thinking = true;
+        select(ModelRole::Coder, "high");
 
         texto.erase(0, 6);
 
@@ -129,20 +148,11 @@ void Router::decideThink(const std::string &prompt)
 
     try
     {
-        json decision = json::parse(result.output);
-
-        std::string modelName =
-            decision["model"].get<std::string>();
-
-        if (modelName != "Agent" && modelName != "Coder" && modelName != "Think")
-            return;
-
-        agent.model = (modelName == "Think")   ? ModelRole::Think
-                      : (modelName == "Coder") ? ModelRole::Coder
-                                               : ModelRole::Agent;
-
-        agent.thinking =
-            decision["thinking"].get<bool>();
+        const auto decision = json::parse(result.output);
+        const auto role = chatModelRole(decision.at("model").get<std::string>());
+        const auto thinking = decision.at("thinking").get<std::string>();
+        if (role && supportsThinkingLevel(getModel(*role).think_tags, thinking))
+            select(*role, thinking);
     }
     catch (const json::exception &)
     {
@@ -152,7 +162,7 @@ void Router::decideThink(const std::string &prompt)
 // ==============================================================
 // Rota de orquestracao
 // ==============================================================
-std::tuple<ModelRole, bool, bool, std::string> Router::route(
+std::tuple<ModelRole, std::string, bool, std::string> Router::route(
     const std::string &prompt)
 {
     auto [select, texto] = routeDecide(prompt);
@@ -166,6 +176,8 @@ std::tuple<ModelRole, bool, bool, std::string> Router::route(
 
     // Classificação heurística inicial.
     applyHeuristic(texto);
+    if (isToolInventoryRequest(texto))
+        return {agent.model, agent.thinking, agent.audio, texto};
 
     // Classificação semântica quando a heurística
     // não selecionou o modelo Think.

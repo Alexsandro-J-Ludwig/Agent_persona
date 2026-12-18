@@ -1,9 +1,12 @@
 #ifndef MODELS_H
 #define MODELS_H
 
-#include <array>
+#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 /*
 Declaração de uso dos modelos, atual configuração:
@@ -40,10 +43,6 @@ struct TTSConfig
     float noise_w = 0.8f;           // Cadência dos fonemas (padrão 0.8)
     float sentence_silence = 0.05f; // Pausa entre um chunk e outro (em segundos! Padrão é 0.2s, 0.05s tira a pausa robótica)
 };
-
-// As tags marcadas como "depracted" sinalizam as configurações que irão sair do
-// Do client para serem configuradas diretamente pleo llama server
-
 struct Model
 {
     std::string name; // ID no servidor ou nome do modelo TTS
@@ -51,21 +50,37 @@ struct Model
     ModelRole role;
     ModelBackend backend;
 
-    std::size_t num_ctx;     // Depracted
-    std::size_t num_predict; // Em uso
+    std::size_t num_ctx;
+    std::size_t num_predict;
 
-    int keep_alive; // Depracted
+    std::vector<std::string> think_tags;
+    int keep_alive;
 
     TTSConfig tts{};
 };
+
+inline bool supportsThinkingLevel(const std::vector<std::string> &levels, std::string_view level)
+{
+    return level == "off" || std::find(levels.begin(), levels.end(), level) != levels.end();
+}
+
+inline std::optional<ModelRole> chatModelRole(std::string_view name)
+{
+    if (name == "Agent")
+        return ModelRole::Agent;
+    if (name == "Coder")
+        return ModelRole::Coder;
+    if (name == "Think")
+        return ModelRole::Think;
+    return std::nullopt;
+}
 
 constexpr std::size_t MODEL_COUNT =
     static_cast<std::size_t>(ModelRole::Count);
 
 constexpr int MINUTE = 60;
 
-extern const std::array<Model, MODEL_COUNT>
-    MODEL_LIST;
+extern const std::vector<Model> MODEL_LIST;
 
 Model getModel(ModelRole role);
 

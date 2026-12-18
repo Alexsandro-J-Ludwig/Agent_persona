@@ -31,8 +31,8 @@ namespace Config
     {
         // 8888 = porta publicada no host pelo docker-compose do SearXNG
         return service == Service::Search
-                   ? "http://localhost:8081"
-                   : "http://localhost:8000";
+                   ? "http://localhost:8080"
+                   : "http://127.0.0.1:9931";
     }
 
     constexpr std::string_view getLocalDrive()

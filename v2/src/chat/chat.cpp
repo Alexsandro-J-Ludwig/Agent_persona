@@ -6,26 +6,45 @@
 #include <string>
 #include <thread>
 #include <algorithm>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
 
-void Chat::sendMessage(const std::string &prompt)
+void Chat::onSend(const std::string prompt, std::vector<Attachment> attachments)
 {
+    sendMessage({prompt, std::move(attachments)});
+}
+
+void Chat::sendMessage(const Request &request)
+{
+    const auto &prompt = request.prompt;
     Log::write("USER", prompt);
+    Log::write("USER", "Anexos: " + std::to_string(request.attachments.size()));
+
     orquestrador.interruptSpeech();
 
-    if (!orquestrador.submit(prompt))
+    std::string display = prompt;
+    for (const auto &attachment : request.attachments)
     {
-        terminal.addMessage("User", prompt);
+        if (!display.empty())
+            display += "\n\n";
+        display += "Anexo: " + attachment.name;
+    }
+    
+    if (!orquestrador.submit(request))
+    {
+        terminal.addMessage("User", display);
         return;
     }
 
     if (ai_thread.joinable())
         ai_thread.join();
 
-    terminal.addMessage("User", prompt);
+    terminal.addMessage("User", display);
 
-    ai_thread = std::thread([this, prompt]()
+    ai_thread = std::thread([this, request]()
                             {
+       std::lock_guard workerLock(workerMutex);
        bool timerStarted = false;
 
 std::optional<MessageId> current;
@@ -351,7 +370,7 @@ auto onTool = [&](
 
         try
         {
-            auto [role, thinking, audio, texto] = orquestrador.selectModel(prompt);
+            auto [role, thinking, audio, texto] = orquestrador.selectModel(request.prompt);
 
             bool isNewChat = (chatID == 0);
 
@@ -363,7 +382,7 @@ auto onTool = [&](
 
             terminal.setAudioStatus(audio);
 
-            if (texto.find_first_not_of(" \t\n\r") == std::string::npos)
+            if (texto.find_first_not_of(" \t\n\r") == std::string::npos && request.attachments.empty())
             {
                 terminal.setStatus("");
                 orquestrador.release();
@@ -377,26 +396,35 @@ auto onTool = [&](
                     : role == ModelRole::Coder 
                         ? "Coder" 
                         : "Agent") +
-                (thinking ? " | Thinking ON" : " | Thinking OFF"));
+                " | Thinking: " + thinking);
 
             terminal.startThinking();
             timerStarted = true;
 
             std::string next = texto;
             std::string response;
+            const std::vector<Attachment> noAttachments;
+            const auto *attachments = &request.attachments;
             do
             {
-                response = orquestrador.run(next, role, thinking, audio, onChunk, onThink, onTool);
+                response = orquestrador.run(
+                    next, role, thinking, audio, onChunk, onThink, onTool, *attachments);
                 finishOpenMessages();
 
                 // Mensagens enviadas durante a execução entram via drainPending().
                 next.clear();
+                attachments = &noAttachments;
             } while (orquestrador.hasPendingOrRelease());
 
             memory.chatHistory(chatID, "Assistent", response);
 
             if (isNewChat)
-                memory.generateChatTitle(chatID, texto);
+            {
+                const auto &titlePrompt = texto.empty() && !request.attachments.empty()
+                    ? request.attachments.front().name
+                    : texto;
+                memory.generateChatTitle(chatID, titlePrompt);
+            }
 
             terminal.stopThinking();
             timerStarted = false;
@@ -455,8 +483,69 @@ auto onTool = [&](
         } });
 }
 
+nlohmann::json Chat::chatControl(const std::string &action, int32_t id)
+{
+    using Json = nlohmann::json;
+    constexpr auto format = Memory::ChatFormat::Json;
+
+    if (action == "list")
+    {
+        const auto saved = memory.listChats(format);
+        if (!saved.success)
+            throw std::runtime_error(saved.error);
+        return Json::parse(saved.output);
+    }
+
+    std::unique_lock lock(workerMutex, std::try_to_lock);
+    if (!lock || orquestrador.isBusy())
+        throw std::runtime_error("Aguarde o fim da resposta para trocar de chat.");
+
+    if (action == "new")
+    {
+        orquestrador.restoreHistory({});
+        chatID = 0;
+        return Json::array();
+    }
+
+    if (action != "open" || id <= 0)
+        throw std::invalid_argument("Controle de chat inválido.");
+
+    const auto saved = memory.loadChat(id, 0, format);
+    if (!saved.success)
+        throw std::runtime_error(saved.error);
+
+    auto messages = Json::parse(saved.output);
+    std::vector<Json> context;
+    context.reserve(messages.size());
+
+    for (auto &message : messages)
+    {
+        auto &role = message.at("role");
+        if (role == "User" || role == "user")
+        {
+            role = "User";
+            context.push_back({{"role", "user"}, {"content", message.at("content")}});
+        }
+        else if (role == "Assistent" || role == "Assistant" || role == "assistant" || role == "IA")
+        {
+            role = "IA";
+            context.push_back({{"role", "assistant"}, {"content", message.at("content")}});
+        }
+    }
+
+    orquestrador.restoreHistory(std::move(context));
+    chatID = id;
+    return messages;
+}
+
 void Chat::run()
 {
+    terminal.setChatControls(
+        [this](const std::string &action, int32_t id)
+        {
+            return chatControl(action, id);
+        });
+
     orquestrador.setSpeechCallback(
         [this](const std::string &phrase)
         {
@@ -464,9 +553,9 @@ void Chat::run()
         });
 
     terminal.run(
-        [this](const std::string &prompt)
+        [this](Request request)
         {
-            sendMessage(prompt);
+            onSend(std::move(request.prompt), std::move(request.attachments));
         });
 
     if (ai_thread.joinable())

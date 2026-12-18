@@ -3,7 +3,7 @@
 
 std::string gerarFalaAgora(Llama &llama, const Model &model,
                           const std::string &prompt, const std::string &participante,
-                          bool thinking)
+                          std::string_view thinking)
 {
     enum class Etapa { Nenhuma, Raciocinio, Resposta };
     Etapa etapa = Etapa::Nenhuma;

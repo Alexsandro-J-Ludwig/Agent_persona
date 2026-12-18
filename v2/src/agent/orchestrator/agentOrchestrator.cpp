@@ -38,7 +38,7 @@ Orquestrador::Orquestrador()
 
 void Orquestrador::interruptSpeech() { speech.interrupt(); }
 
-std::tuple<ModelRole, bool, bool, std::string> Orquestrador::selectModel(
+std::tuple<ModelRole, std::string, bool, std::string> Orquestrador::selectModel(
     const std::string &prompt)
 {
     const auto result = router.route(prompt);
@@ -48,24 +48,37 @@ std::tuple<ModelRole, bool, bool, std::string> Orquestrador::selectModel(
     return {std::get<0>(result), std::get<1>(result), std::get<2>(result), std::get<3>(result)};
 }
 
-bool Orquestrador::submit(const std::string &msg)
+bool Orquestrador::submit(const Request &request)
 {
     std::lock_guard lock(pendingMutex);
     if (busy)
     {
-        pending.push_back(msg);
+        pending.push_back(request);
         return false;
     }
     busy = true;
     return true;
 }
 
-std::vector<std::string> Orquestrador::drainPending()
+std::vector<Request> Orquestrador::drainPending()
 {
     std::lock_guard lock(pendingMutex);
-    std::vector<std::string> out(pending.begin(), pending.end());
+    std::vector<Request> out(pending.begin(), pending.end());
     pending.clear();
     return out;
+}
+
+bool Orquestrador::isBusy()
+{
+    std::lock_guard lock(pendingMutex);
+    return busy;
+}
+
+void Orquestrador::restoreHistory(std::vector<Llama::json> messages)
+{
+    speech.interrupt();
+    speech.wait();
+    manager.restoreHistory(std::move(messages));
 }
 
 bool Orquestrador::hasPendingOrRelease()
@@ -87,11 +100,12 @@ void Orquestrador::release()
 std::string Orquestrador::run(
     const std::string &prompt,
     ModelRole role,
-    bool thinking,
+    std::string thinking,
     bool audio,
     Llama::StreamCallback onChunk,
     Llama::ThinkCallback thinkChunk,
-    ToolCallback onTool)
+    ToolCallback onTool,
+    const std::vector<Attachment> &attachments)
 {
     // Cria o histórico conforme o modelo selecionado.
 
@@ -100,8 +114,27 @@ std::string Orquestrador::run(
 
     manager.beginRequest();
     manager.stripOldThinking();
-    if (!prompt.empty())
-        manager.addHistory("user", prompt);
+    if (!prompt.empty() || !attachments.empty())
+        manager.addUserMessage({prompt, attachments});
+
+    if (attachments.empty() && Router::isToolInventoryRequest(prompt))
+    {
+        const auto activeTools = tools.getSchema();
+        std::string inventory = "**Ferramentas disponíveis (" + std::to_string(activeTools.size()) + ")**\n\n";
+        for (const auto &tool : activeTools)
+            inventory += "- `" + tool.at("function").at("name").get<std::string>() + "`\n";
+
+        manager.addHistory("assistant", inventory);
+        if (onChunk)
+            onChunk(inventory);
+        if (audio)
+        {
+            speech.resume();
+            speech.feed(inventory);
+            speech.flush();
+        }
+        return inventory;
+    }
 
     ChatResult response;
     // ------ BEGIN request-scoped recovery state ------
@@ -127,8 +160,8 @@ std::string Orquestrador::run(
         manager.alterSystemHistory(role, thinking, toolsAllowed);
         manager.audioIsActive(audio);
 
-        for (const auto &msg : drainPending())
-            manager.addHistory("user", msg);
+        for (const auto &request : drainPending())
+            manager.addUserMessage(request);
 
         // A transferência pode mudar o limite entre duas chamadas da mesma tarefa.
         manager.compressIfNeeded(role);
@@ -172,7 +205,7 @@ std::string Orquestrador::run(
             response = llama.chatStream(
                 model, manager.getHistory(),
                 onModelChunk, onModelThink,
-                false, activeTools);
+                "off", activeTools);
 
             if (audio)
                 speech.flush();
@@ -282,20 +315,16 @@ std::string Orquestrador::run(
                         const auto modelName =
                             data.at("model").get<std::string>();
 
-                        const bool newThinking =
-                            data.at("thinking").get<bool>();
+                        const auto newThinking = data.at("thinking").get<std::string>();
+                        const auto newRole = chatModelRole(modelName);
 
-                        if (modelName != "Think" &&
-                            modelName != "Coder" &&
-                            modelName != "Agent")
-                        {
+                        if (!newRole)
                             throw std::runtime_error("Modelo inválido");
-                        }
 
-                        role = (modelName == "Think")   ? ModelRole::Think
-                               : (modelName == "Coder") ? ModelRole::Coder
-                                                        : ModelRole::Agent;
+                        if (!supportsThinkingLevel(getModel(*newRole).think_tags, newThinking))
+                            throw std::runtime_error("Nível de raciocínio inválido para " + modelName);
 
+                        role = *newRole;
                         thinking = newThinking;
 
                         output = "Model transfer completed successfully. "
@@ -304,7 +333,7 @@ std::string Orquestrador::run(
                                  ". Continue executing the current task.";
 
                         std::cerr << "[TRANSFER] Model: " << modelName
-                                  << " | Thinking: " << std::boolalpha
+                                  << " | Thinking: "
                                   << thinking << '\n';
                     }
                     catch (const std::exception &e)

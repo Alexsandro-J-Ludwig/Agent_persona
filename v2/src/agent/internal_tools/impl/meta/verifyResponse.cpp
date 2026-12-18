@@ -85,7 +85,7 @@ INPUT JSON:
         {
             try
             {
-                const auto generated = llama.generate(verifierModel, prompt, false);
+                const auto generated = llama.generate(verifierModel, prompt);
                 const auto decision = ResponseRecovery::parseDecision(
                     Llama::content(generated));
                 return {true, decision.dump(), ""};
