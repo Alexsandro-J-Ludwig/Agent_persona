@@ -162,7 +162,7 @@ namespace ToolSchemas
                         "Limit: 200000 UTF-8 bytes. Accepted extensions are source/text/config formats, not binaries or databases. "
                         "After saving, C/C++/Rust files are syntax-checked and built as single-file executables; headers/Python/Java/C# are checked. "
                         "JS/TS/HTML/CSS are saved but automatic validation is unavailable. Other data/documentation files are saved without automatic content validation. "
-                        "A failed validation leaves the file saved: inspect diagnostics and use editFile/editSection, not writeFile again. "
+                        "A successful save returns success even if automatic validation is unavailable or fails. Read the warning and any diagnostics, then use editFile/editSection if a correction is needed. "
                         "Saving or compilation does not prove correct behavior; inspect the returned artifact and validation report.",
                         {{"fileName", nonempty("Relative path WITHOUT its final extension, e.g. src/main (not src/main.cpp). No absolute paths or '..'.")},
                          {"extension", nonempty("Allowed extension without dot, e.g. cpp, py, h, md, json. Use the actual requested language.")},
@@ -220,7 +220,7 @@ namespace ToolSchemas
                         "newContent may contain real line breaks to expand the line. Empty newContent DELETES it; a single newline replaces it with a blank line. "
                         "Example: {\"filePath\":\"src/main.cpp\",\"line\":12,\"oldContent\":\"    return 0;\",\"newContent\":\"    return 1;\"}. "
                         "A mismatch changes nothing: re-read and retry with current text/line numbers. Successful edits may shift later line numbers. "
-                        "Inspect automatic validation: the file remains saved even if validation fails. Content limit: 200000 bytes per old/new value.",
+                        "A successful save returns success even if automatic validation is unavailable or fails. Inspect any resulting warning and diagnostics. Content limit: 200000 bytes per old/new value.",
                         {{"filePath", workspaceFile()}, {"line", line}, {"oldContent", prop("string", "Exact existing line, including whitespace. No line-number prefix, Markdown fence or trailing newline. Empty only for an already empty line.")}, {"newContent", prop("string", "Complete replacement text with desired indentation. Use real line breaks for multiple lines. Empty removes the original line.")}},
                         {"filePath", "line", "oldContent", "newContent"});
     }
@@ -239,7 +239,7 @@ namespace ToolSchemas
                         "newContent can have a different number of lines; empty removes the block. For a single line, editFile is simpler. "
                         "Example: {\"filePath\":\"src/main.cpp\",\"startLine\":2,\"endLine\":3,\"oldContent\":\"int x = 1;\\nint y = 2;\",\"newContent\":\"int x = 3;\\nint y = 4;\"}. "
                         "Limits: 300 selected lines, 200000 bytes per content argument, 10 MiB file. A mismatch changes nothing; read the returned current block or re-read the file before retrying. "
-                        "After editing, line numbers may shift. Inspect automatic validation even when the file was successfully saved.",
+                        "After editing, line numbers may shift. A successful save returns success even if automatic validation is unavailable or fails. Inspect any resulting warning and diagnostics.",
                         {{"filePath", workspaceFile()}, {"startLine", first}, {"endLine", last}, {"oldContent", prop("string", "Exact current selected block with real newlines, no numeric prefixes and no extra trailing newline.")}, {"newContent", prop("string", "Complete replacement block with real newlines. Empty deletes the selected lines.")}},
                         {"filePath", "startLine", "endLine", "oldContent", "newContent"});
     }

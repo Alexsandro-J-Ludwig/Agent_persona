@@ -81,7 +81,7 @@ ToolResult InternalTools::buildCode(const std::string &arguments)
     }
 }
 
-// ====== VALIDAÇÃO OBRIGATÓRIA APÓS GRAVAÇÃO OU EDIÇÃO ======
+// Validação automática após gravação ou edição.
 ToolResult InternalTools::validateCodeFile(const std::string &path)
 {
     auto ext = fs::path(path).extension().string();
@@ -93,6 +93,6 @@ ToolResult InternalTools::validateCodeFile(const std::string &path)
     if (ext == ".py" || ext == ".h" || ext == ".hpp" || ext == ".java" || ext == ".cs")
         return checkSyntax(args);
     if (ext == ".js" || ext == ".ts" || ext == ".html" || ext == ".css")
-        return {false, "", "Validação automática ainda não suportada para " + ext + ". O arquivo foi salvo, mas não está validado."};
+        return {true, "Aviso de validação\nValidação automática indisponível para " + ext + ".", ""};
     return {true, "Arquivo de dados/documentação: compilação não aplicável.", ""};
 }

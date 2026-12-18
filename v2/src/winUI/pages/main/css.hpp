@@ -6,17 +6,17 @@ inline constexpr const char *css = R"CSS(
 [hidden] { display: none !important; }
 body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; height: 100vh; background-color: #1a1a1a; overflow: hidden; }
 
-.sidebar { width: 250px; background-color: #0d1117; color: #e6edf3; transition: transform 0.3s ease; position: relative; display: flex; flex-direction: column; }
+.sidebar { flex: 0 0 250px; width: min(250px, 100%); background-color: #0d1117; color: #e6edf3; color-scheme: dark; transition: transform 0.3s ease; position: relative; display: flex; flex-direction: column; }
 .sidebar.collapsed { transform: translateX(-100%); position: absolute; height: 100%; }
-.sidebar-header { padding: 20px; background-color: transparent; display: flex; justify-content: flex-start; align-items: center; position: absolute; top: 0; left: 0; width: 100%; z-index: 20; }
+.sidebar-header { padding: 10px 8px; }
 .brand-btn { background: transparent; border: none; color: #e6edf3; cursor: pointer; font-size: 18px; font-weight: bold; padding: 10px 15px; text-align: left; transition: opacity 0.2s; }
 .brand-btn:hover { opacity: 0.7; }
-.sidebar-content { padding: 76px 20px 20px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.sidebar-content { padding: 0 12px 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 .new-chat-btn { width: 100%; background: transparent; border: none; color: #e6edf3; text-align: left; font-size: 15px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: background-color 0.2s; }
 .new-chat-btn:hover { background-color: #21262d; }
-.chat-section { margin-top: 40px; }
+.chat-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-section-title { font-size: 13px; font-weight: 600; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; padding: 0 4px; }
-.chat-list { display: grid; gap: 4px; }
+.chat-list { display: grid; gap: 4px; overflow-y: auto; }
 .chat-item { background: transparent; border: none; color: #e6edf3; border-radius: 6px; padding: 4px 8px; cursor: pointer; transition: background-color 0.2s; width: 100%; text-align: left; overflow-wrap: anywhere; }
 .chat-item:hover { background-color: #21262d; }
 
@@ -29,6 +29,8 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: fl
 .sidebar.collapsed ~ .main-content { margin-left: 0; }
 
 .messages-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 900px; margin: 0 auto; box-sizing: border-box; }
+.messages-container { scrollbar-width: none; }
+.messages-container::-webkit-scrollbar { display: none; }
 .messages-container.initial { flex: 0 1 auto; padding: 12px 20px; }
 .welcome-message { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: #8b949e; }
 .welcome-message h1 { font-size: 32px; margin-bottom: 10px; color: #e6edf3; }

@@ -82,6 +82,8 @@ cmake --build v2/build-ninja --target models instructions
 
 O agente carrega as bibliotecas ao consultar os valores e copia os resultados antes de descarregá-las. Uma consulta posterior pode usar a nova versão sem reiniciar o agente. Durante uma consulta, o Windows pode impedir a substituição temporária da DLL; nesse caso, tente novamente. Alterações na interface C++ compartilhada ou em outros arquivos do agente podem exigir recompilar também o executável. O processo Piper já iniciado não é reiniciado automaticamente ao mudar suas configurações.
 
+Com as ferramentas habilitadas, Agent, Coder e Think consultam a documentação do projeto antes de editar arquivos. Eles seguem a estrutura de pastas existente e atualizam a documentação Markdown relevante quando mudam a estrutura, o comportamento ou os passos para compilar, testar ou retomar o trabalho. Se um projeto sem documentação receber alterações em arquivos, o agente cria um `README.md` na raiz.
+
 ## Problemas comuns
 
 - **Biblioteca não encontrada:** confirme que `libmodels` e `libinstructions` estão ao lado do executável, com a extensão da plataforma, e que suas dependências estão acessíveis.

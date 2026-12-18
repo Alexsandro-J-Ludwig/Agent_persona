@@ -150,7 +150,7 @@ std::future<ToolResult> InternalTools::execute(
             {
                 ToolResult result = (this->*handler)(args);
 
-                // ====== CÓDIGO SALVO NÃO É CONSIDERADO PRONTO SEM VALIDAÇÃO ======
+                // A validação posterior informa se o conteúdo salvo pôde ser verificado.
                 if (result.success && (toolName == "writeFile" || toolName == "editFile" || toolName == "editSection"))
                 {
                     const auto data = json::parse(args);
@@ -168,13 +168,15 @@ std::future<ToolResult> InternalTools::execute(
                     else
                         path = data.at("filePath").get<std::string>();
 
-                    auto validation = validateCodeFile(path);
-                    result.output += "\n" + validation.output;
+                    const auto validation = validateCodeFile(path);
                     if (!validation.success)
                     {
-                        result.success = false;
-                        result.error = "Arquivo salvo, mas NÃO validado/compilado. Corrija usando edição, não recrie o arquivo. " + validation.error;
+                        result.output += "\n\nAviso de validação\nO arquivo foi salvo. A validação automática não foi concluída com sucesso.";
+                        if (!validation.error.empty())
+                            result.output += "\n" + validation.error;
                     }
+                    if (!validation.output.empty())
+                        result.output += "\n\n" + validation.output;
                 }
 
                 if (!result.success && isArgumentError(result.error))

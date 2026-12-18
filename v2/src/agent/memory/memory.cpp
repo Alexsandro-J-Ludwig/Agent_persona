@@ -1,6 +1,7 @@
 #include "memory.h"
 #include "definitions.h"
 #include "src/agent/internal_tools/internalTools.h"
+#include "src/chat/chatTitle.hpp"
 #include <json.hpp>
 #include <iostream>
 
@@ -170,24 +171,43 @@ MemoryResult Memory::saveSummary(int32_t chatID, const std::string &summary)
     return {chatID, true, "Resumo salvo", ""};
 }
 
-MemoryResult Memory::generateChatTitle(int32_t chatID, const std::string &firstMessage)
-{
-    std::string title = "New chat";
-
-    if (tools && !firstMessage.empty())
-    {
-        const auto r = tools->execute(ToolCaller::System, "generate_title", firstMessage).get();
-        if (!r.output.empty())
-            title = r.output;
-    }
-
-    return setChatTitle(chatID, title);
-}
-
 static std::string columnText(sqlite3_stmt *stmt, int col)
 {
     const auto *t = sqlite3_column_text(stmt, col);
     return t ? reinterpret_cast<const char *>(t) : "";
+}
+
+MemoryResult Memory::generateChatTitle(int32_t chatID, const std::string &subject)
+{
+    if (ChatTitle::isProvisional(subject))
+        return {chatID, true, "", ""};
+
+    {
+        std::lock_guard<std::mutex> lock(mtx);
+        if (!db)
+            return {chatID, false, "", "Banco não inicializado"};
+
+        sqlite3_stmt *stmt = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT title FROM chats WHERE id = ?;", -1, &stmt, nullptr) != SQLITE_OK)
+            return {chatID, false, "", sqlite3_errmsg(db)};
+        sqlite3_bind_int(stmt, 1, chatID);
+        const auto status = sqlite3_step(stmt);
+        const auto current = status == SQLITE_ROW ? columnText(stmt, 0) : std::string{};
+        sqlite3_finalize(stmt);
+
+        if (status != SQLITE_ROW)
+            return {chatID, false, "", status == SQLITE_DONE ? "Chat não encontrado" : sqlite3_errmsg(db)};
+        if (!ChatTitle::isProvisional(current))
+            return {chatID, true, "", ""};
+    }
+
+    if (tools)
+    {
+        const auto generated = tools->execute(ToolCaller::System, "generate_title", subject).get();
+        if (generated.success)
+            return setChatTitle(chatID, generated.output);
+    }
+    return setChatTitle(chatID, ChatTitle::fallback(subject));
 }
 
 FactResult Memory::rememberFact(const std::string &fact)
@@ -325,8 +345,14 @@ MemoryResult Memory::listChats(ChatFormat format)
         return {0, false, "", "Banco não inicializado"};
 
     sqlite3_stmt *stmt = nullptr;
-    if (sqlite3_prepare_v2(db,
-                           "SELECT id, COALESCE(title, 'New chat'), created_at FROM chats ORDER BY id DESC;",
+    if (sqlite3_prepare_v2(db, R"(
+SELECT c.id, c.title, c.created_at,
+       CASE WHEN c.title IS NULL OR lower(trim(c.title)) IN ('', 'new chat', 'novo chat')
+            THEN (SELECT m.content FROM messages AS m
+                  WHERE m.chat_id = c.id AND lower(m.role) = 'user' AND trim(m.content) <> ''
+                  ORDER BY m.id LIMIT 1)
+       END
+FROM chats AS c ORDER BY c.id DESC;)",
                            -1, &stmt, nullptr) != SQLITE_OK)
         return {0, false, "", sqlite3_errmsg(db)};
 
@@ -336,7 +362,9 @@ MemoryResult Memory::listChats(ChatFormat format)
     while ((step = sqlite3_step(stmt)) == SQLITE_ROW)
     {
         const auto id = sqlite3_column_int(stmt, 0);
-        const auto title = columnText(stmt, 1);
+        auto title = columnText(stmt, 1);
+        if (ChatTitle::isProvisional(title))
+            title = ChatTitle::fallback(columnText(stmt, 3));
         if (format == ChatFormat::Json)
             rows.push_back({{"id", id}, {"title", title}});
         else

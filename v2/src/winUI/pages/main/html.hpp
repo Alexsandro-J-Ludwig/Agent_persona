@@ -26,10 +26,10 @@ inline std::string html()
             <button class="brand-btn" id="closeSidebar">Incube Agent</button>
         </div>
         <div class="sidebar-content">
-            <button class="new-chat-btn" id="newChatBtn">Novo chat</button>
+            <button type="button" class="new-chat-btn" id="newChatBtn">Novo chat</button>
             <div class="chat-section">
                 <h2 class="chat-section-title">Chats e tarefas</h2>
-                <div class="chat-list" id="chatList"></div>
+                <div class="chat-list" id="chatsList"></div>
             </div>
         </div>
     </aside>
