@@ -418,13 +418,12 @@ auto onTool = [&](
 
             memory.chatHistory(chatID, "Assistent", response);
 
-            if (isNewChat)
-            {
-                const auto &titlePrompt = texto.empty() && !request.attachments.empty()
-                    ? request.attachments.front().name
-                    : texto;
-                memory.generateChatTitle(chatID, titlePrompt);
-            }
+            const auto &titlePrompt = texto.find_first_not_of(" \t\r\n") == std::string::npos && !request.attachments.empty()
+                ? request.attachments.front().name
+                : texto;
+            const auto title = memory.generateChatTitle(chatID, titlePrompt);
+            if (!title.success)
+                Log::write("SYSTEM", "Falha ao salvar título do chat. " + title.error);
 
             terminal.stopThinking();
             timerStarted = false;

@@ -31,6 +31,7 @@ inline constexpr const char *js = R"Javascript(
 
     document.getElementById('closeSidebar').addEventListener('click', toggleSidebar);
     document.getElementById('openSidebar').addEventListener('click', toggleSidebar);
+    document.getElementById('newChatBtn').addEventListener('click', () => window.onNewChat?.());
 
     function autoResize() {
         messageInput.style.height = 'auto';

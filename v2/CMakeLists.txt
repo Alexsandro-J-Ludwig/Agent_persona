@@ -189,6 +189,12 @@ add_dependencies(agent models instructions)
 if(WIN32)
     target_link_libraries(agent PRIVATE webview::core)
 
+    if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # Boost.Beast can exceed the section-index range of standard COFF.
+        set_property(SOURCE src/agent/internal_tools/impl/web/uiInspector.cpp
+                     APPEND PROPERTY COMPILE_OPTIONS "-Wa,-mbig-obj")
+    endif()
+
     target_sources(agent PRIVATE
         src/winUI/winUI.cpp
         src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp

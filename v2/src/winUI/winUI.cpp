@@ -1,5 +1,6 @@
 #include "winUI.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <fstream>
 #include <iterator>
@@ -26,6 +27,13 @@ namespace
 
     std::string loadChatPage()
     {
+        const char *useWorkspaceUi = std::getenv("AGENT_USE_WORKSPACE_UI");
+        if (!useWorkspaceUi || std::string_view(useWorkspaceUi) != "1")
+        {
+            Log::write("UI", "Carregando a interface embutida.");
+            return html();
+        }
+
         try
         {
             const auto directory = Definitions::get_workspace_path() / "chat_interface";
@@ -44,15 +52,17 @@ namespace
                     // NavigateToString não resolve os caminhos relativos dos arquivos.
                     page.replace(page.find(styleTag), styleTag.size(), "<style>\n" + stylesheet + "\n</style>");
                     page.replace(page.find(scriptTag), scriptTag.size(), "<script>\n" + script + "\n</script>");
+                    Log::write("UI", "Carregando a interface de " + directory.string());
                     return page;
                 }
-                Log::write("UI", "Interface do workspace incompleta. Carregando a página embutida.");
             }
+            Log::write("UI", "Interface do workspace ausente ou incompleta em " + directory.string());
         }
         catch (const std::exception &error)
         {
             Log::write("UI", std::string("Falha ao ler a interface do workspace: ") + error.what());
         }
+        Log::write("UI", "Carregando a interface embutida.");
         return html();
     }
 
