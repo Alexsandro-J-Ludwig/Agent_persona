@@ -115,12 +115,14 @@ namespace ToolSchemas
                         "Supported extensions include source code, .md, .txt, .json, .xml, .yaml/.yml, .toml, .ini, .csv and .log; binary files are rejected. "
                         "Reading an external project does NOT require copying it into the workspace. Read-only access does not imply permission to edit it. "
                         "Returns total_lines, truncated and numbered lines such as '12:     return 0;'. The '12: ' prefix is metadata, not file content. "
-                        "For editing, copy only the text after that prefix, preserving remaining indentation. If truncated=true, continue with init=next_init and the same path/end. "
+                        "Before editSection, read the exact interval with init, ends and forEdit=true. Copy revision from the header and use it with the same line numbers in editSection. "
+                        "If truncated=true in a normal read, continue with init=next_init and the same path/end. "
                         "Examples: {\"filePath\":\"docs/README.md\"}; {\"filePath\":\"C:/Users/homolog/Downloads/AI_test/v2/src/terminal/terminal.cpp\",\"init\":10,\"ends\":40}. "
                         "Use a supplied absolute path directly; do not invent a /workspace root or claim denied access without attempting the read.",
                         {{"filePath", nonempty("File path INCLUDING extension. May be absolute anywhere readable by the host process, or relative to the workspace.")},
                          {"init", init},
-                         {"ends", ends}},
+                         {"ends", ends},
+                         {"forEdit", prop("boolean", "Return a revision for an exact editSection range. Requires init and ends, at most 300 lines.")}},
                         {"filePath"});
     }
 
@@ -232,16 +234,17 @@ namespace ToolSchemas
         json last = prop("integer", "Last existing line to replace, inclusive; >= startLine. The range can contain at most 300 lines.");
         last["minimum"] = 1;
         return makeTool("editSection",
-                        "Replace a consecutive block of existing lines INSIDE the workspace. Read the block first. "
-                        "oldContent must equal the entire block, preserving indentation/blank lines and joining lines with real newline characters; "
-                        "do not include readFile's line-number prefixes or an extra newline after the last selected line. "
-                        "In JSON, encode a newline as \\n; do not double-escape it into literal backslash+n text. "
-                        "newContent can have a different number of lines; empty removes the block. For a single line, editFile is simpler. "
-                        "Example: {\"filePath\":\"src/main.cpp\",\"startLine\":2,\"endLine\":3,\"oldContent\":\"int x = 1;\\nint y = 2;\",\"newContent\":\"int x = 3;\\nint y = 4;\"}. "
-                        "Limits: 300 selected lines, 200000 bytes per content argument, 10 MiB file. A mismatch changes nothing; read the returned current block or re-read the file before retrying. "
+                        "Replace existing lines inside the workspace. First call readFile with forEdit=true and init/ends set to the exact range. "
+                        "Use the returned revision with the same startLine/endLine. Omit oldContent when using revision. "
+                        "Alternatively, omit revision and supply exact oldContent with indentation and blank lines, without line numbers or an extra trailing newline. "
+                        "newContent can have a different number of lines; an empty string removes the selected lines. Encode newlines in JSON as \\n. "
+                        "Limits: 300 selected lines, 200000 bytes per content argument, 10 MiB file. If a guard fails, the file is untouched. Re-read with forEdit=true and retry the edit in place. "
                         "After editing, line numbers may shift. A successful save returns success even if automatic validation is unavailable or fails. Inspect any resulting warning and diagnostics.",
-                        {{"filePath", workspaceFile()}, {"startLine", first}, {"endLine", last}, {"oldContent", prop("string", "Exact current selected block with real newlines, no numeric prefixes and no extra trailing newline.")}, {"newContent", prop("string", "Complete replacement block with real newlines. Empty deletes the selected lines.")}},
-                        {"filePath", "startLine", "endLine", "oldContent", "newContent"});
+                        {{"filePath", workspaceFile()}, {"startLine", first}, {"endLine", last},
+                         {"revision", nonempty("Copy exactly from readFile with forEdit=true and the same range. Use either revision or oldContent.")},
+                         {"oldContent", prop("string", "Legacy alternative to revision. Exact selected block with indentation, real newlines, and no line number prefixes or extra trailing newline.")},
+                         {"newContent", prop("string", "Complete replacement block with real newlines. Empty deletes the selected lines.")}},
+                        {"filePath", "startLine", "endLine", "newContent"});
     }
 
     inline json copyFile()

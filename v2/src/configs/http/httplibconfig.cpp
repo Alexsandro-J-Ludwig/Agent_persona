@@ -46,7 +46,7 @@ namespace Config
                 headers.emplace("CF-Access-Client-Id", creds.id);
                 headers.emplace("CF-Access-Client-Secret", creds.secret);
             }
-            if (service == Service::Llama)
+            if (service == Service::Llama || service == Service::CPU)
             {
                 // const auto apiKey = DotEnv::get("VLLM_API_KEY"); // Nome anterior do serviço vLLM.
                 auto apiKey = DotEnv::get("LLAMA_API_KEY");

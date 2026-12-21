@@ -10,9 +10,13 @@
 #include <string_view>
 #include <utility>
 
-void Chat::onSend(const std::string prompt, std::vector<Attachment> attachments)
+void Chat::onSend(
+    const std::string &cognition,
+    const std::string &model,
+    const std::string &prompt,
+    std::vector<Attachment> attachments)
 {
-    sendMessage({prompt, std::move(attachments)});
+    sendMessage({prompt, std::move(attachments), model, cognition});
 }
 
 void Chat::sendMessage(const Request &request)
@@ -30,7 +34,7 @@ void Chat::sendMessage(const Request &request)
             display += "\n\n";
         display += "Anexo: " + attachment.name;
     }
-    
+
     if (!orquestrador.submit(request))
     {
         terminal.addMessage("User", display);
@@ -370,7 +374,8 @@ auto onTool = [&](
 
         try
         {
-            auto [role, thinking, audio, texto] = orquestrador.selectModel(request.prompt);
+            auto [role, thinking, audio, texto] =
+                orquestrador.selectModel({request.model, request.cognition, request.prompt});
 
             bool isNewChat = (chatID == 0);
 
@@ -554,7 +559,7 @@ void Chat::run()
     terminal.run(
         [this](Request request)
         {
-            onSend(std::move(request.prompt), std::move(request.attachments));
+            onSend(request.cognition, request.model, request.prompt, std::move(request.attachments));
         });
 
     if (ai_thread.joinable())

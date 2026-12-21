@@ -52,6 +52,20 @@ Llama::json Llama::generate(const Model &model, const std::string &prompt, std::
         thinking);
 }
 
+std::string Llama::decision(const std::string &prompt)
+{
+    const auto model = getModel(ModelRole::Decision);
+    auto cpuClient = Config::createHttpClient({}, Config::Service::CPU);
+    const auto messages = json::array({{{"role", "user"}, {"content", prompt}}});
+    const auto body = requestBody(model, messages, false, "off");
+
+    Log::write("LLAMA.CPU", "Iniciando decisão | modelo=" + model.name);
+    const auto response = cpuClient->Post("/v1/chat/completions", body.dump(), "application/json");
+    checkResponse(response);
+
+    return content(json::parse(response->body));
+}
+
 Llama::json Llama::chat(const Model &model, const std::vector<json> &messages,
                         const std::string &prompt, std::string_view thinking)
 try

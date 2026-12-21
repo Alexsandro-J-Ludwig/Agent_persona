@@ -39,9 +39,9 @@ Orquestrador::Orquestrador()
 void Orquestrador::interruptSpeech() { speech.interrupt(); }
 
 std::tuple<ModelRole, std::string, bool, std::string> Orquestrador::selectModel(
-    const std::string &prompt)
+    const RequestModel &request)
 {
-    const auto result = router.route(prompt);
+    const auto result = router.route({request.model, request.cognition, request.prompt});
 
     setAudioEnabled(std::get<2>(result));
 
@@ -250,7 +250,8 @@ std::string Orquestrador::run(
                                                "Inspect existing tool results first; do not repeat completed actions. "
                                                "Do not bypass permissions or confirmations. If blocked or information "
                                                "is missing, explain the limitation instead of promising execution.\n\n"
-                                               "Previous response:\n" + response.response);
+                                               "Previous response:\n" +
+                                                   response.response);
                             continue;
                         }
                         // ------ BEGIN expose the verifier's negative decision ------

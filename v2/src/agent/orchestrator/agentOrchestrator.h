@@ -12,6 +12,13 @@
 
 using ToolCallback = std::function<void(const std::string &, const ToolResult &)>;
 
+struct RequestModel
+{
+    std::string model = "";
+    std::string cognition = "";
+    std::string prompt = "";
+};
+
 class Orquestrador
 {
 private:
@@ -41,7 +48,7 @@ public:
         const std::vector<Attachment> &attachments = {});
 
     std::tuple<ModelRole, std::string, bool, std::string> selectModel(
-        const std::string &prompt);
+        const RequestModel &request);
 
     bool submit(const Request &request);
     bool isBusy();

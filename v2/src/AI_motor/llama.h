@@ -37,6 +37,8 @@ public:
         const std::string &prompt,
         std::string_view thinking = "off");
 
+    std::string decision(const std::string &prompt);
+
     json chat(
         const Model &model,
         const std::vector<json> &history,
