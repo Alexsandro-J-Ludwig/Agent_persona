@@ -64,6 +64,7 @@ public:
 
     void disableGroup(const std::string &group);
     void setToolEnabled(const std::string &tool, bool enabled);
+    void setStopToken(std::stop_token token) { llama.setStopToken(token); }
 
 private:
     Llama llama;

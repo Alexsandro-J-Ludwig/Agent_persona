@@ -148,6 +148,9 @@ std::future<ToolResult> InternalTools::execute(
             [this, handler = tool.handler,
              args = arguments, toolName = std::string(tool.name), caller]() -> ToolResult
             {
+                if (caller == ToolCaller::Model && llama.stopRequested())
+                    return {false, "", "Ferramenta interrompida antes de executar."};
+
                 ToolResult result = (this->*handler)(args);
 
                 // A validação posterior informa se o conteúdo salvo pôde ser verificado.

@@ -32,13 +32,15 @@ public:
                     const std::string &tool_call_id = "");
 
     void compressIfNeeded(ModelRole role);
+    void forceCompression(std::size_t serverContext, bool summarize = true);
 
     const std::vector<Llama::json> &getHistory() const;
 
 private:
     InternalTools &tools;
 
-    void compressor(std::size_t end, std::size_t limit);
+    enum class Compression { Normal, ForcedSummary, ForcedCut };
+    void compressor(std::size_t end, std::size_t limit, Compression mode = Compression::Normal);
     std::size_t estimateChars() const;
 
     std::vector<Llama::json> history;

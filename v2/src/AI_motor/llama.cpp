@@ -32,8 +32,22 @@ namespace
         if (!response)
             throw std::runtime_error("Falha na comunicação com llama.cpp: " + httplib::to_string(response.error()));
         if (response->status < 200 || response->status >= 300)
-            throw std::runtime_error("llama.cpp retornou HTTP " + std::to_string(response->status) + ": " +
-                                     (body.empty() ? response->body : body));
+        {
+            const auto &payload = body.empty() ? response->body : body;
+            const auto message = "llama.cpp retornou HTTP " + std::to_string(response->status) + ": " + payload;
+            if (response->status == 400)
+            {
+                const auto parsed = json::parse(payload, nullptr, false);
+                if (parsed.is_object() && parsed.contains("error"))
+                {
+                    const auto &error = parsed.at("error");
+                    if (error.is_object() && error.contains("type") && error.at("type") == "exceed_context_size_error" &&
+                        error.contains("n_ctx") && error.at("n_ctx").is_number_unsigned() && error.at("n_ctx") != 0)
+                        throw Llama::ContextOverflow(message, error.at("n_ctx").get<std::size_t>());
+                }
+            }
+            throw std::runtime_error(message);
+        }
     }
 }
 
@@ -41,6 +55,28 @@ Llama::Llama() : client(Config::createHttpClient())
 {
     client->set_read_timeout(600, 0);
     client->set_write_timeout(60, 0);
+}
+
+httplib::Result Llama::post(httplib::Client &transport, std::string body,
+                           httplib::ContentReceiver receiver)
+{
+    httplib::Request request;
+    request.method = "POST";
+    request.path = "/v1/chat/completions";
+    request.set_header("Content-Type", "application/json");
+    request.body = std::move(body);
+    request.upload_progress = [this](std::size_t, std::size_t) { return !stopRequested(); };
+    if (receiver)
+        request.content_receiver = [this, receiver](const char *data, std::size_t size, std::size_t, std::size_t)
+        { return !stopRequested() && receiver(data, size); };
+
+    std::stop_callback interrupt(stopToken, [&transport] { transport.stop(); });
+    if (stopRequested())
+        throw Cancelled{};
+    auto response = transport.send(request);
+    if (stopRequested())
+        throw Cancelled{};
+    return response;
 }
 
 Llama::json Llama::generate(const Model &model, const std::string &prompt, std::string_view thinking)
@@ -54,13 +90,26 @@ Llama::json Llama::generate(const Model &model, const std::string &prompt, std::
 
 std::string Llama::decision(const std::string &prompt)
 {
-    const auto model = getModel(ModelRole::Decision);
-    auto cpuClient = Config::createHttpClient({}, Config::Service::CPU);
+    return decision(prompt, 0);
+}
+
+std::string Llama::decision(const std::string &prompt, std::size_t maxTokens, ModelRole role)
+{
+    auto model = getModel(role);
+    Config::HttpProperties properties;
+    if (maxTokens != 0)
+    {
+        model.num_predict = std::min(model.num_predict, maxTokens);
+        properties.connection_timeout = 2;
+        properties.read_timeout = 5;
+    }
+    const bool cpu = role == ModelRole::Decision;
+    auto decisionClient = Config::createHttpClient(properties, cpu ? Config::Service::CPU : Config::Service::Llama);
     const auto messages = json::array({{{"role", "user"}, {"content", prompt}}});
     const auto body = requestBody(model, messages, false, "off");
 
-    Log::write("LLAMA.CPU", "Iniciando decisão | modelo=" + model.name);
-    const auto response = cpuClient->Post("/v1/chat/completions", body.dump(), "application/json");
+    Log::write(cpu ? "LLAMA.CPU" : "LLAMA.CPP", "Iniciando decisão | modelo=" + model.name);
+    const auto response = post(*decisionClient, body.dump());
     checkResponse(response);
 
     return content(json::parse(response->body));
@@ -80,10 +129,7 @@ try
 
     auto body = requestBody(model, requestMessages, false, thinking);
 
-    auto response = client->Post(
-        "/v1/chat/completions",
-        body.dump(),
-        "application/json");
+    auto response = post(*client, body.dump());
 
     checkResponse(response);
 
@@ -91,6 +137,10 @@ try
 
     Log::write("LLAMA.CPP", "Resposta recebida | modelo=" + model.name + " | HTTP=" + std::to_string(response->status));
     return parsed;
+}
+catch (const Cancelled &)
+{
+    throw;
 }
 catch (const std::exception &error)
 {
@@ -258,12 +308,7 @@ try
             return true;
         };
 
-        auto response = client->Post(
-            "/v1/chat/completions",
-            httplib::Headers{},
-            body.dump(-1, ' ', false, json::error_handler_t::replace),
-            "application/json",
-            receiver);
+        auto response = post(*client, body.dump(-1, ' ', false, json::error_handler_t::replace), receiver);
 
         checkResponse(response, rawHead);
 
@@ -319,6 +364,10 @@ try
     Log::write("LLAMA.CPP", "Resposta concluída | modelo=" + model.name +
                                 " | chamadas de ferramentas=" + std::to_string(result.toolCalls.size()));
     return result;
+}
+catch (const Cancelled &)
+{
+    throw;
 }
 catch (const std::exception &error)
 {

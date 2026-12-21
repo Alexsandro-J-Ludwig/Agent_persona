@@ -1,7 +1,10 @@
 #ifndef AI_MOTOR_LLAMA_H
 #define AI_MOTOR_LLAMA_H
 
+#include <exception>
 #include <memory>
+#include <stdexcept>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +28,21 @@ class Llama
 {
 public:
     Llama();
+    struct Cancelled : std::exception
+    {
+        const char *what() const noexcept override { return "Geração interrompida."; }
+    };
+    struct ContextOverflow : std::runtime_error
+    {
+        ContextOverflow(const std::string &message, std::size_t contextSize)
+            : std::runtime_error(message), contextSize(contextSize) {}
+
+        std::size_t contextSize;
+    };
+
+    void setStopToken(std::stop_token token) { stopToken = token; }
+    bool stopRequested() const { return stopToken.stop_requested(); }
+
     using json = nlohmann::json;
     using StreamCallback =
         std::function<void(const std::string &)>;
@@ -38,6 +56,8 @@ public:
         std::string_view thinking = "off");
 
     std::string decision(const std::string &prompt);
+    std::string decision(const std::string &prompt, std::size_t maxTokens,
+                         ModelRole role = ModelRole::Decision);
 
     json chat(
         const Model &model,
@@ -58,6 +78,9 @@ public:
         const json &tools = json::array());
 
 private:
+    httplib::Result post(httplib::Client &transport, std::string body,
+                         httplib::ContentReceiver receiver = {});
+    std::stop_token stopToken;
     std::unique_ptr<httplib::Client> client;
 };
 

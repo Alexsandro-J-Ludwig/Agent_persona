@@ -2,6 +2,7 @@
 #include "src/configs/agent/contextconfig.h"
 
 #include <algorithm>
+#include <iterator>
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
@@ -181,18 +182,47 @@ void HistoryManager::compressIfNeeded(ModelRole role)
     if (estTokens < limit)
         return;
 
-    compressor(currentRequestStart, limit);
+    try
+    {
+        compressor(currentRequestStart, limit);
+    }
+    catch (const Llama::Cancelled &)
+    {
+        throw;
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr << "[History] Compressão normal indisponível: " << error.what() << '\n';
+        forceCompression(getModel(role).num_ctx, false);
+    }
+}
+
+void HistoryManager::forceCompression(std::size_t serverContext, bool summarize)
+{
+    if (history.size() < 2)
+        throw std::runtime_error("Não há histórico para reduzir após o estouro de contexto.");
+
+    compressor(currentRequestStart, std::max<std::size_t>(1, serverContext / 2),
+               summarize ? Compression::ForcedSummary : Compression::ForcedCut);
 }
 
 // ===========================================================
 // Comprensao de contexto
 // ===========================================================
-void HistoryManager::compressor(std::size_t end, std::size_t limit)
+void HistoryManager::compressor(std::size_t end, std::size_t limit, Compression mode)
 {
+    const bool force = mode != Compression::Normal;
     constexpr std::string_view recapPrefix = "Conversation recap (historical context):\n";
     constexpr std::size_t desiredSummaryTokens = 2048;
     constexpr std::size_t desiredSummaryBytes = desiredSummaryTokens * 7 / 2;
     const std::size_t maxContextBytes = (limit * 7 - 1) / 2;
+    if (force)
+    {
+        const auto lastUser = std::find_if(history.rbegin(), history.rend(), [](const auto &message)
+                                          { return message.at("role") == "user"; });
+        if (lastUser != history.rend())
+            end = std::min(end, static_cast<std::size_t>(lastUser.base() - history.begin() - 1));
+    }
     const auto activeStart = end;
     std::size_t retainedBytes = messageBytes(history.front()) + recapPrefix.size();
     for (std::size_t i = activeStart; i < history.size(); ++i)
@@ -204,7 +234,7 @@ void HistoryManager::compressor(std::size_t end, std::size_t limit)
     {
         return i >= activeStart && history[i].at("role") == "user";
     };
-    while (retainedBytes + desiredSummaryBytes > maxContextBytes && end < history.size())
+    while ((force || retainedBytes + desiredSummaryBytes > maxContextBytes) && end < history.size())
     {
         do
         {
@@ -213,7 +243,7 @@ void HistoryManager::compressor(std::size_t end, std::size_t limit)
             ++end;
         } while (end < history.size() && history[end].at("role") == "tool");
     }
-    if (retainedBytes >= maxContextBytes)
+    if (!force && retainedBytes >= maxContextBytes)
         throw std::runtime_error(std::format(
             "O prompt de sistema e os pedidos desta tarefa ocupam cerca de {} tokens. "
             "O limite de compressão é {} tokens, mesmo após resumir as ferramentas. "
@@ -231,44 +261,90 @@ void HistoryManager::compressor(std::size_t end, std::size_t limit)
             messages.push_back({{"role", history[i].at("role")}, {"content", historyText(history[i])}});
     }
 
-    if (messages.empty())
+    if (messages.empty() && !force)
         return;
+    if (messages.empty())
+        throw std::runtime_error("O contexto excedeu o limite e só restaram as instruções e os pedidos ativos.");
 
-    const auto maxSummaryBytes = std::min(desiredSummaryBytes, maxContextBytes - retainedBytes);
+    const auto discardedMessages = messages.size();
+    const auto availableBytes = maxContextBytes > retainedBytes ? maxContextBytes - retainedBytes : 0;
+    const auto maxSummaryBytes = std::min(desiredSummaryBytes, availableBytes);
     const auto maxSummaryTokens = std::min(desiredSummaryTokens, maxSummaryBytes * 2 / 7);
-    if (maxSummaryTokens == 0)
+    if (!force && maxSummaryTokens == 0)
         throw std::runtime_error("O contexto preservado não deixa espaço para o resumo. Divida a entrada ou use um modelo com mais contexto.");
 
-    const auto arguments = Llama::json{
-        {"messages", std::move(messages)}, {"maxTokens", maxSummaryTokens}, {"maxBytes", maxSummaryBytes}};
-    const auto summary = tools.execute(ToolCaller::System, "compressor",
-                                       arguments.dump(-1, ' ', false, Llama::json::error_handler_t::replace)).get();
+    if (mode == Compression::ForcedSummary)
+    {
+        // Limita a entrada do próprio compressor aos resultados mais recentes.
+        constexpr std::size_t summaryInputBudget = 128 * 1024;
+        std::size_t bytes = 0;
+        auto first = messages.end();
+        while (first != messages.begin())
+        {
+            const auto previous = std::prev(first);
+            const auto size = previous->dump(-1, ' ', false, Llama::json::error_handler_t::replace).size() + 1;
+            if (size > summaryInputBudget - bytes)
+                break;
+            bytes += size;
+            first = previous;
+        }
+        messages.erase(messages.begin(), first);
+    }
 
-    if (!summary.success)
-        throw std::runtime_error("Falha ao comprimir histórico: " + summary.error);
+    std::string recap;
+    if (mode != Compression::ForcedCut && maxSummaryTokens != 0 && !messages.empty())
+    {
+        const auto arguments = Llama::json{
+            {"messages", std::move(messages)}, {"maxTokens", maxSummaryTokens}, {"maxBytes", maxSummaryBytes}};
+        const auto summary = tools.execute(ToolCaller::System, "compressor",
+                                           arguments.dump(-1, ' ', false, Llama::json::error_handler_t::replace)).get();
+        std::string error;
+        if (!summary.success)
+            error = "Falha ao comprimir histórico: " + summary.error;
+        else if (summary.output.find_first_not_of(" \t\r\n") == std::string::npos)
+            error = "O compressor retornou um resumo vazio.";
+        else if (summary.output.size() > maxSummaryBytes)
+            error = "O contexto ainda excede o limite estimado após a compressão.";
+        else
+            recap = summary.output;
 
-    if (summary.output.find_first_not_of(" \t\r\n") == std::string::npos)
-        throw std::runtime_error("O compressor retornou um resumo vazio.");
-
-    if (summary.output.size() > maxSummaryBytes)
-        throw std::runtime_error("O contexto ainda excede o limite estimado após a compressão.");
+        if (!error.empty())
+        {
+            if (!force)
+                throw std::runtime_error(error);
+            std::cerr << "[History] Corte obrigatório sem resumo: " << error << '\n';
+        }
+    }
+    if (force && recap.empty())
+    {
+        constexpr std::string_view notice = "Older messages and tool results were omitted to fit the context. "
+                                            "Verify the current state before repeating operations.";
+        if (availableBytes >= notice.size())
+            recap = notice;
+    }
 
     // Monta o novo contexto antes de trocar o original.
     std::vector<Llama::json> compressed;
     compressed.reserve(history.size());
     compressed.push_back(history.front());
-    compressed.push_back({{"role", "user"}, {"content", std::string(recapPrefix) + summary.output}});
+    if (!recap.empty())
+        compressed.push_back({{"role", "user"}, {"content", std::string(recapPrefix) + recap}});
+    const auto nextRequestStart = compressed.size();
     for (std::size_t i = activeStart; i < history.size(); ++i)
         if (i >= end || isUserRequest(i))
             compressed.push_back(history[i]);
     history.swap(compressed);
-    currentRequestStart = 2;
+    currentRequestStart = nextRequestStart;
+
+    if (force)
+        std::cerr << "[History] Compressão obrigatória após estouro de contexto. Mensagens removidas: "
+                  << discardedMessages << '\n';
 
     std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
               << "[History] Limite estimado: " << limit << " tokens; resumo: "
-              << summary.output.size() << " bytes; contexto final estimado: "
-              << (retainedBytes + summary.output.size()) * 2 / 7 << " tokens\n"
-              << "[History] Content: " << summary.output << '\n'
+              << recap.size() << " bytes; contexto final estimado: "
+              << (retainedBytes + recap.size()) * 2 / 7 << " tokens\n"
+              << "[History] Content: " << recap << '\n'
               << "============================================\n"
               << std::flush;
 }

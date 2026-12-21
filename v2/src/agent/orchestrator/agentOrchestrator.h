@@ -7,6 +7,8 @@
 #include "src/agent/history/historyManager.h"
 #include "src/agent/internal_tools/internalTools.h"
 #include <tuple>
+#include <optional>
+#include <condition_variable>
 #include "src/agent/orchestrator/speach/speach.h"
 #include "src/agent/tasks/taskManager.hpp"
 
@@ -17,6 +19,15 @@ struct RequestModel
     std::string model = "";
     std::string cognition = "";
     std::string prompt = "";
+};
+
+enum class PriorityIntent { Question, Correction, Stop, Unclear };
+
+struct PriorityDecision
+{
+    PriorityIntent intent;
+    std::string model;
+    std::string cognition;
 };
 
 class Orquestrador
@@ -30,9 +41,18 @@ private:
     TaskManager taskManager{tools};
 
     std::mutex pendingMutex;
+    std::condition_variable priorityReady;
     std::deque<Request> pending;
+    std::stop_source stopSource;
     bool busy = false;
-    std::vector<Request> drainPending();
+    bool stopping = false;
+    std::string activePrompt;
+    std::size_t toolSuccesses = 0;
+    std::size_t toolFailures = 0;
+    std::vector<std::string> completedActions;
+    ChatResult streamWithContextRecovery(
+        const std::function<ChatResult(const std::vector<Llama::json> &)> &stream,
+        const std::string &visibleText);
 
 public:
     Orquestrador();
@@ -51,6 +71,17 @@ public:
         const RequestModel &request);
 
     bool submit(const Request &request);
+    bool requestStop();
+    bool stopRequested();
+    std::stop_token stopToken();
+    std::optional<Request> takePriority(bool wait = false);
+    PriorityDecision classifyPriority(std::string_view prompt);
+    void applyPriority(const Request &request);
+    void resumeAfterQuestion();
+    std::string answerPriority(const Request &request, ModelRole role,
+                               const Llama::StreamCallback &onChunk);
+    void recordInterruption(const std::string &message);
+    std::string stopSummary() const;
     bool isBusy();
     void restoreHistory(std::vector<Llama::json> messages);
     bool hasPendingOrRelease();
