@@ -24,6 +24,52 @@ inline constexpr const char *js = R"Javascript(
     let audioEnabled = false;
     let attachedFiles = [];
     const pendingMessageImages = [];
+    let isGenerating = false;
+
+    // Configuração de modelo e cognição
+    const modelLevels = {
+        Agent: ['off', 'low', 'medium', 'high', 'max'],
+        Coder: ['off', 'low', 'high', 'x-high'],
+        Think: ['off', 'low', 'medium', 'high', 'max']
+    };
+    function readPreference(key) {
+        try {
+            return window.localStorage.getItem(key);
+        } catch {
+            return null;
+        }
+    }
+
+    function savePreference(key, value) {
+        try {
+            window.localStorage.setItem(key, value);
+        } catch {
+            // O seletor mantém o valor em memória se o WebView bloquear o armazenamento.
+        }
+    }
+
+    let currentModel = readPreference('incube_model') || 'Agent';
+    let currentCognition = readPreference('incube_cognition') || 'low';
+    if (currentCognition === 'xhigh') currentCognition = 'x-high';
+    let isAutoMode = readPreference('incube_auto') === 'true';
+    if (currentModel === 'GPT OS') currentModel = 'Think';
+    if (isAutoMode) currentModel = 'Auto';
+    if (currentModel !== 'Auto' && !modelLevels[currentModel]) {
+        currentModel = 'Agent';
+        currentCognition = 'low';
+    }
+    if (currentModel !== 'Auto' && !modelLevels[currentModel].includes(currentCognition)) {
+        currentCognition = modelLevels[currentModel][0];
+    }
+
+    const modelTrigger = document.getElementById('modelTrigger');
+    const modelTriggerLabel = document.getElementById('modelTriggerLabel');
+    const modelPopup = document.getElementById('modelPopup');
+    const modelList = document.getElementById('modelList');
+    const cognitionSection = document.getElementById('cognitionSection');
+    const cognitionRange = document.getElementById('cognitionRange');
+    const rangeLabels = document.getElementById('rangeLabels');
+    const autoNote = document.getElementById('autoNote');
 
     function toggleSidebar() {
         sidebar.classList.toggle('collapsed');
@@ -113,7 +159,6 @@ inline constexpr const char *js = R"Javascript(
         label.textContent = labels[role] ?? role;
         content.className = 'message-text';
         content.textContent = text;
-        // Only append label if it's not User or IA
         if (role !== 'User' && role !== 'IA') {
             entry.append(label, content);
         } else {
@@ -274,7 +319,9 @@ R"Javascript(
                 img.title = file.name;
                 img.addEventListener('click', () => {
                     const newWindow = window.open();
-                    newWindow.document.write(`<img src="${URL.createObjectURL(file)}" style="max-width: 100%; border-radius: 8px;">`);
+                    if (newWindow) {
+                        newWindow.document.write(`<img src="${URL.createObjectURL(file)}" style="max-width: 100%; border-radius: 8px;">`);
+                    }
                 });
                 item.appendChild(img);
             } else {
@@ -339,7 +386,9 @@ R"Javascript(
         if (!text && !files.length)
             return;
 
+        isGenerating = true;
         sendBtn.disabled = true;
+        sendBtn.textContent = '…';
         inputError.textContent = '';
         const images = [];
         try {
@@ -359,7 +408,16 @@ R"Javascript(
             }
 
             pendingMessageImages.push(images);
-            await window.submitPrompt(text, attachments);
+            const config = isAutoMode
+                ? { prompt: text, attachments: attachments }
+                : {
+                    role: 'User',
+                    prompt: text,
+                    attachments: attachments,
+                    model: currentModel,
+                    cognition: currentCognition
+                };
+            await window.submitPrompt(config);
 
             attachedFiles = attachedFiles.filter(file => !files.includes(file));
             updateAttachedFilesDisplay();
@@ -375,7 +433,9 @@ R"Javascript(
             inputError.textContent = typeof error === 'string'
                 ? error : error?.message || 'Não foi possível enviar a mensagem.';
         } finally {
+            isGenerating = false;
             sendBtn.disabled = false;
+            sendBtn.textContent = '➤';
         }
     }
 
@@ -466,5 +526,100 @@ R"Javascript(
         updateAttachedFilesDisplay();
         fileInput.value = '';
     });
+
+    // ---- Seletor de modelo e cognição ----
+    const modelLabels = { Agent: 'Agent', Coder: 'Coder', Think: 'GPT OS', Auto: 'Auto' };
+
+    function updateTriggerLabel() {
+        if (isAutoMode) {
+            modelTriggerLabel.textContent = 'Auto';
+        } else {
+            modelTriggerLabel.textContent = modelLabels[currentModel] + ' - ' + currentCognition;
+        }
+    }
+
+    function renderModelOptions() {
+        for (const btn of modelList.querySelectorAll('.model-option')) {
+            const isAuto = btn.dataset.model === 'Auto';
+            const active = isAuto ? isAutoMode
+                : (!isAutoMode && btn.dataset.model === currentModel);
+            btn.classList.toggle('selected', active);
+        }
+    }
+
+    function renderCognition() {
+        const levels = modelLevels[currentModel];
+        if (isAutoMode || !levels) {
+            cognitionSection.hidden = true;
+            rangeLabels.replaceChildren();
+            autoNote.hidden = false;
+            return;
+        }
+
+        cognitionSection.hidden = false;
+        autoNote.hidden = true;
+        cognitionRange.max = String(levels.length - 1);
+
+        rangeLabels.replaceChildren(...levels.map(level => {
+            const span = document.createElement('span');
+            span.textContent = level;
+            return span;
+        }));
+
+        const currentIndex = levels.indexOf(currentCognition);
+        cognitionRange.value = String(currentIndex >= 0 ? currentIndex : 0);
+    }
+
+    cognitionRange.addEventListener('input', () => {
+        const levels = modelLevels[currentModel];
+        if (!levels) return;
+        currentCognition = levels[parseInt(cognitionRange.value, 10)];
+        savePreference('incube_cognition', currentCognition);
+        updateTriggerLabel();
+        renderCognition();
+    });
+
+    function openModelPopup() {
+        renderModelOptions();
+        renderCognition();
+        modelPopup.hidden = false;
+    }
+
+    function closeModelPopup() {
+        modelPopup.hidden = true;
+    }
+
+    modelTrigger.addEventListener('click', event => {
+        event.stopPropagation();
+        if (modelPopup.hidden) openModelPopup();
+        else closeModelPopup();
+    });
+
+    for (const btn of modelList.querySelectorAll('.model-option')) {
+        btn.addEventListener('click', () => {
+            const model = btn.dataset.model;
+            if (model === 'Auto') {
+                isAutoMode = true;
+                currentModel = 'Auto';
+            } else {
+                isAutoMode = false;
+                currentModel = model;
+                if (!modelLevels[model].includes(currentCognition))
+                    currentCognition = modelLevels[model][0];
+            }
+            savePreference('incube_model', currentModel);
+            savePreference('incube_auto', String(isAutoMode));
+            updateTriggerLabel();
+            renderModelOptions();
+            renderCognition();
+        });
+    }
+
+    document.addEventListener('click', event => {
+        if (!modelPopup.hidden && !modelPopup.contains(event.target) && event.target !== modelTrigger)
+            closeModelPopup();
+    });
+
+    updateTriggerLabel();
 )Javascript";
 // clang-format on

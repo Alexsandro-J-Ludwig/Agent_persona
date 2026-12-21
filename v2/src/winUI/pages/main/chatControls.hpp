@@ -31,6 +31,22 @@ window.addEventListener('DOMContentLoaded', () => {
         errors.textContent = typeof error === 'string' ? error : (error?.message || 'Falha no controle do chat.');
     }
 
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = send.className;
+    stop.textContent = 'Parar';
+    stop.hidden = true;
+    send.before(stop);
+    stop.addEventListener('click', async () => {
+        stop.disabled = true;
+        try {
+            await window.chatControl('stop');
+        } catch (error) {
+            showError(error);
+            stop.disabled = false;
+        }
+    });
+
     async function refreshChats() {
         try {
             const chats = await window.chatControl('list');
@@ -87,8 +103,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const receive = view.receive.bind(view);
     view.receive = event => {
         receive(event);
-        if (event[0] === 'stopThinking')
+        if (event[0] === 'startThinking') {
+            stop.disabled = false;
+            stop.hidden = false;
+        } else if (event[0] === 'stopThinking') {
+            stop.hidden = true;
             refreshChats();
+        }
     };
     refreshChats();
 });

@@ -6,9 +6,29 @@
 #include <string>
 #include <thread>
 #include <algorithm>
+#include <cctype>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+
+namespace
+{
+    bool isStopRequest(std::string_view prompt)
+    {
+        const auto first = prompt.find_first_not_of(" \t\r\n");
+        const auto last = prompt.find_last_not_of(" \t\r\n.!?");
+        if (first == std::string_view::npos || last == std::string_view::npos)
+            return false;
+
+        std::string text(prompt.substr(first, last - first + 1));
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch)
+                       { return static_cast<char>(std::tolower(ch)); });
+        return text == "/stop" || text == "/parar" || text == "stop" || text == "pare" ||
+               text == "para" || text == "parar" || text == "pode parar" ||
+               text == "pare por favor" || text == "para por favor" || text == "pode parar agora" ||
+               text == "pare agora" || text == "interrompa a tarefa";
+    }
+}
 
 void Chat::onSend(
     const std::string &cognition,
@@ -25,7 +45,13 @@ void Chat::sendMessage(const Request &request)
     Log::write("USER", prompt);
     Log::write("USER", "Anexos: " + std::to_string(request.attachments.size()));
 
-    orquestrador.interruptSpeech();
+    if (request.attachments.empty() && isStopRequest(prompt))
+    {
+        terminal.addMessage("User", prompt);
+        if (!orquestrador.requestStop())
+            terminal.addMessage("IA", "Nenhuma geração em andamento.");
+        return;
+    }
 
     std::string display = prompt;
     for (const auto &attachment : request.attachments)
@@ -35,7 +61,16 @@ void Chat::sendMessage(const Request &request)
         display += "Anexo: " + attachment.name;
     }
 
-    if (!orquestrador.submit(request))
+    if (orquestrador.stopRequested() && orquestrador.isBusy())
+    {
+        terminal.addMessage("User", display);
+        terminal.addMessage("IA", "Interrupção em andamento. Envie a mensagem novamente quando terminar.");
+        return;
+    }
+
+    const bool startWorker = orquestrador.submit(request);
+    orquestrador.interruptSpeech();
+    if (!startWorker)
     {
         terminal.addMessage("User", display);
         return;
@@ -50,6 +85,7 @@ void Chat::sendMessage(const Request &request)
                             {
        std::lock_guard workerLock(workerMutex);
        bool timerStarted = false;
+       std::string phaseText;
 
 std::optional<MessageId> current;
 std::optional<MessageId> thinkCurrent;
@@ -325,6 +361,7 @@ auto finishOpenMessages = [&]()
 
 auto onChunk = [&](const std::string &chunk)
 {
+    phaseText += chunk;
     processOutput(chunk);
 };
 
@@ -374,6 +411,8 @@ auto onTool = [&](
 
         try
         {
+            terminal.startThinking();
+            timerStarted = true;
             auto [role, thinking, audio, texto] =
                 orquestrador.selectModel({request.model, request.cognition, request.prompt});
 
@@ -389,39 +428,119 @@ auto onTool = [&](
 
             if (texto.find_first_not_of(" \t\n\r") == std::string::npos && request.attachments.empty())
             {
+                terminal.stopThinking();
                 terminal.setStatus("");
                 orquestrador.release();
                 return;
             }
 
-            terminal.setStatus(
-                std::string(
-                    role == ModelRole::Think ? 
-                    "Think" 
-                    : role == ModelRole::Coder 
-                        ? "Coder" 
-                        : "Agent") +
-                " | Thinking: " + thinking);
-
-            terminal.startThinking();
-            timerStarted = true;
+            const auto roleName = [&]() -> const char *
+            {
+                return role == ModelRole::Think ? "Think" : role == ModelRole::Coder ? "Coder" : "Agent";
+            };
+            const auto runPhase = [&](auto &&respond)
+            {
+                phaseText.clear();
+                bool finished = true;
+                try
+                {
+                    auto response = respond();
+                    phaseText = std::move(response);
+                }
+                catch (const std::exception &)
+                {
+                    if (!orquestrador.stopToken().stop_requested())
+                        throw;
+                    finished = false;
+                }
+                finishOpenMessages();
+                if (!phaseText.empty())
+                    memory.chatHistory(chatID, "Assistent", phaseText);
+                return finished;
+            };
 
             std::string next = texto;
-            std::string response;
+            bool workPending = true;
+            bool awaitingDirection = false;
             const std::vector<Attachment> noAttachments;
             const auto *attachments = &request.attachments;
             do
             {
-                response = orquestrador.run(
-                    next, role, thinking, audio, onChunk, onThink, onTool, *attachments);
-                finishOpenMessages();
+                if (workPending)
+                {
+                    terminal.setStatus(std::string(roleName()) + " | Thinking: " + thinking);
+                    workPending = !runPhase([&]
+                    {
+                        return orquestrador.run(next, role, thinking, audio, onChunk, onThink, onTool, *attachments);
+                    });
+                    next.clear();
+                    attachments = &noAttachments;
+                }
 
-                // Mensagens enviadas durante a execução entram via drainPending().
-                next.clear();
-                attachments = &noAttachments;
-            } while (orquestrador.hasPendingOrRelease());
+                while (auto priority = orquestrador.takePriority(awaitingDirection))
+                {
+                    awaitingDirection = false;
+                    auto saved = memory.chatHistory(chatID, "User", priority->prompt);
+                    if (!saved.success)
+                        throw std::runtime_error(saved.error);
 
-            memory.chatHistory(chatID, "Assistent", response);
+                    const auto decision = orquestrador.classifyPriority(priority->prompt);
+                    if (decision.intent == PriorityIntent::Unclear)
+                    {
+                        if (!orquestrador.stopToken().stop_requested())
+                        {
+                            terminal.setStatus("Tarefa pausada");
+                            const std::string clarification = "Pausei. Você quer que eu pare, responda a uma pergunta ou mude o rumo?";
+                            terminal.addMessage("IA", clarification);
+                            memory.chatHistory(chatID, "Assistent", clarification);
+                        }
+                        awaitingDirection = true;
+                        continue;
+                    }
+                    if (decision.intent == PriorityIntent::Stop)
+                    {
+                        orquestrador.requestStop();
+                        throw Llama::Cancelled{};
+                    }
+                    if (decision.intent == PriorityIntent::Question)
+                    {
+                        terminal.setStatus("Respondendo à pergunta");
+                        try
+                        {
+                            runPhase([&] { return orquestrador.answerPriority(*priority, role, onChunk); });
+                        }
+                        catch (const std::exception &error)
+                        {
+                            finishOpenMessages();
+                            terminal.addMessage("Erro", std::string("Falha ao responder à pergunta: ") + error.what());
+                        }
+                        if (workPending && !orquestrador.stopRequested())
+                            orquestrador.resumeAfterQuestion();
+                        continue;
+                    }
+
+                    const auto model = !priority->model.empty() ? priority->model :
+                                       !decision.model.empty() ? decision.model : roleName();
+                    const auto selectedRole = chatModelRole(model);
+                    auto level = priority->cognition;
+                    if (level.empty())
+                    {
+                        level = selectedRole == role ? thinking : "off";
+                        if (!decision.cognition.empty() && selectedRole &&
+                            supportsThinkingLevel(getModel(*selectedRole).think_tags, decision.cognition))
+                            level = decision.cognition;
+                    }
+                    std::tie(role, thinking, audio, priority->prompt) =
+                        orquestrador.selectModel({model, level, priority->prompt});
+                    terminal.setAudioStatus(audio);
+                    if (!priority->prompt.empty() || !priority->attachments.empty())
+                    {
+                        orquestrador.applyPriority(*priority);
+                        next.clear();
+                        workPending = true;
+                    }
+                }
+            } while (workPending || orquestrador.hasPendingOrRelease());
 
             const auto &titlePrompt = texto.find_first_not_of(" \t\r\n") == std::string::npos && !request.attachments.empty()
                 ? request.attachments.front().name
@@ -436,6 +555,20 @@ auto onTool = [&](
         }
         catch (const std::exception &e)
         {
+            if (orquestrador.stopRequested())
+            {
+                finishOpenMessages();
+                if (timerStarted)
+                    terminal.stopThinking();
+                terminal.setStatus("");
+                const auto summary = orquestrador.stopSummary();
+                orquestrador.recordInterruption(summary);
+                if (chatID != 0)
+                    memory.chatHistory(chatID, "Assistent", summary);
+                orquestrador.release();
+                terminal.addMessage("IA", summary);
+                return;
+            }
             Log::write("SYSTEM", std::string("Erro na geração: ") + e.what());
             if (timerStarted)
             {
@@ -491,6 +624,9 @@ nlohmann::json Chat::chatControl(const std::string &action, int32_t id)
 {
     using Json = nlohmann::json;
     constexpr auto format = Memory::ChatFormat::Json;
+
+    if (action == "stop")
+        return {{"requested", orquestrador.requestStop()}};
 
     if (action == "list")
     {
@@ -563,5 +699,8 @@ void Chat::run()
         });
 
     if (ai_thread.joinable())
+    {
+        orquestrador.requestStop();
         ai_thread.join();
+    }
 }

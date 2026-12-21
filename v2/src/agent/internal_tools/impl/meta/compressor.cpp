@@ -107,6 +107,14 @@ UNCERTAINTY AND MISSING INFORMATION
                 std::move(summary),
                 ""};
         }
+        catch (const Llama::Cancelled &)
+        {
+            throw;
+        }
+        catch (const Llama::ContextOverflow &e)
+        {
+            return {false, "", e.what()};
+        }
         catch (const std::exception &e)
         {
             lastError = e.what();

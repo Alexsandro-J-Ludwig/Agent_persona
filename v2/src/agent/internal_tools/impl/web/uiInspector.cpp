@@ -7,7 +7,17 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -15,19 +25,22 @@ namespace net = boost::asio;
 namespace beast = boost::beast;
 namespace websocket = beast::websocket;
 using tcp = net::ip::tcp;
+namespace fs = std::filesystem;
 
 namespace
 {
+    std::mutex g_cdp_spawn_mutex;
+
     std::string fetch_ws_debugger_url(int port, std::string &err)
     {
         httplib::Client cli("127.0.0.1", port);
-        cli.set_connection_timeout(2, 0);
-        cli.set_read_timeout(5, 0);
+        cli.set_connection_timeout(1, 500000);
+        cli.set_read_timeout(3, 0);
 
         auto res = cli.Get("/json/list");
         if (!res || res->status != 200)
         {
-            err = "Falha ao consultar /json/list do CDP (browser headless esta rodando?)";
+            err = "Falha ao consultar /json/list do CDP na porta " + std::to_string(port);
             return {};
         }
 
@@ -49,6 +62,116 @@ namespace
 
         err = "webSocketDebuggerUrl ausente no payload CDP";
         return {};
+    }
+
+    bool wait_for_cdp(int port, int timeout_ms = 7000)
+    {
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::string ignored;
+            if (!fetch_ws_debugger_url(port, ignored).empty())
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        }
+        return false;
+    }
+
+    bool spawn_headless_cdp(int port, std::string &err)
+    {
+#ifdef _WIN32
+        std::lock_guard<std::mutex> lock(g_cdp_spawn_mutex);
+
+        // Revalida após pegar o lock (outra thread pode já ter subido)
+        std::string ignored;
+        if (!fetch_ws_debugger_url(port, ignored).empty())
+            return true;
+
+        const char *prog_files = std::getenv("ProgramFiles");
+        const char *prog_files_x86 = std::getenv("ProgramFiles(x86)");
+        const char *local_app = std::getenv("LOCALAPPDATA");
+
+        std::vector<fs::path> candidates;
+        if (prog_files)
+        {
+            candidates.push_back(fs::path(prog_files) / "Microsoft/Edge/Application/msedge.exe");
+            candidates.push_back(fs::path(prog_files) / "Google/Chrome/Application/chrome.exe");
+        }
+        if (prog_files_x86)
+            candidates.push_back(fs::path(prog_files_x86) / "Microsoft/Edge/Application/msedge.exe");
+
+        fs::path browser;
+        for (const auto &c : candidates)
+        {
+            std::error_code ec;
+            if (fs::exists(c, ec))
+            {
+                browser = c;
+                break;
+            }
+        }
+
+        if (browser.empty())
+        {
+            err = "Nenhum msedge.exe ou chrome.exe encontrado para auto-iniciar CDP";
+            return false;
+        }
+
+        fs::path profile_dir = local_app
+            ? (fs::path(local_app) / "Temp/agent-persona-cdp")
+            : (fs::temp_directory_path() / "agent-persona-cdp");
+
+        std::error_code ec;
+        fs::create_directories(profile_dir, ec);
+
+        std::string cmd = "\"" + browser.string() + "\""
+            " --headless=new"
+            " --remote-debugging-address=127.0.0.1"
+            " --remote-debugging-port=" + std::to_string(port) +
+            " --user-data-dir=\"" + profile_dir.string() + "\""
+            " --no-first-run --disable-gpu-sandbox";
+
+        STARTUPINFOA si{};
+        si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.wShowWindow = SW_HIDE;
+
+        PROCESS_INFORMATION pi{};
+        std::vector<char> cmd_buf(cmd.begin(), cmd.end());
+        cmd_buf.push_back('\0');
+
+        BOOL ok = CreateProcessA(
+            browser.string().c_str(),
+            cmd_buf.data(),
+            nullptr,
+            nullptr,
+            FALSE,
+            CREATE_NO_WINDOW | DETACHED_PROCESS,
+            nullptr,
+            nullptr,
+            &si,
+            &pi);
+
+        if (!ok)
+        {
+            err = "CreateProcessA falhou (GetLastError=" + std::to_string(GetLastError()) + ")";
+            return false;
+        }
+
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+
+        if (!wait_for_cdp(port, 7000))
+        {
+            err = "Browser CDP iniciou, mas /json/list nao respondeu a tempo";
+            return false;
+        }
+        return true;
+#else
+        (void)port;
+        err = "Auto-spawn CDP nao suportado nesta plataforma";
+        return false;
+#endif
     }
 
     struct WsTarget
@@ -84,7 +207,6 @@ namespace
         CdpClient(net::io_context &ioc, tcp::resolver::results_type endpoints, const WsTarget &target)
             : ws_(ioc)
         {
-            // .socket() resolve o erro C2672 do MSVC com basic_stream
             net::connect(beast::get_lowest_layer(ws_).socket(), endpoints);
             std::string host_hdr = target.host + ":" + target.port;
             ws_.handshake(host_hdr, target.path);
@@ -110,7 +232,6 @@ namespace
                 if (!msg.is_object())
                     continue;
 
-                // Captura erros de console e excecoes JS enquanto aguarda resposta
                 if (!msg.contains("id") && msg.contains("method"))
                 {
                     const auto m = msg["method"].get<std::string>();
@@ -185,8 +306,19 @@ ToolResult UiInspector::inspect(const UiInspectRequest &req)
 {
     ToolResult result;
 
+    const int port = (req.debug_port > 0) ? req.debug_port : 9222;
+
     std::string err;
-    std::string ws_url = fetch_ws_debugger_url(req.debug_port, err);
+    std::string ws_url = fetch_ws_debugger_url(port, err);
+    if (ws_url.empty())
+    {
+        std::string spawn_err;
+        if (spawn_headless_cdp(port, spawn_err))
+            ws_url = fetch_ws_debugger_url(port, err);
+        else
+            err += " | auto-start: " + spawn_err;
+    }
+
     if (ws_url.empty())
     {
         result.success = false;
@@ -221,7 +353,7 @@ ToolResult UiInspector::inspect(const UiInspectRequest &req)
         if (!req.url.empty())
         {
             cdp.call("Page.navigate", {{"url", req.url}});
-            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+            std::this_thread::sleep_for(std::chrono::milliseconds(600));
         }
 
         nlohmann::json action_results = nlohmann::json::array();
@@ -289,7 +421,6 @@ ToolResult UiInspector::inspect(const UiInspectRequest &req)
             }
             else if (act.type == "set_files")
             {
-                // Injeta arquivos/imagens direto no <input type="file"> sem abrir janela do Windows
                 auto doc = cdp.call("DOM.getDocument", {{"depth", 1}});
                 int root_id = doc["result"]["root"].value("nodeId", 0);
                 auto q = cdp.call("DOM.querySelector", {{"nodeId", root_id}, {"selector", act.selector}});
@@ -382,6 +513,7 @@ ToolResult InternalTools::inspectUI(const std::string &arguments)
     req.width = parsed.value("width", 1920);
     req.height = parsed.value("height", 1080);
     req.screenshot = parsed.value("screenshot", false);
+    req.debug_port = parsed.value("debug_port", 9222);
 
     if (req.url.empty())
         return ToolResult{false, {}, "Invalid arguments: parametro 'url' obrigatorio em inspectUI"};

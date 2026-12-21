@@ -60,6 +60,29 @@ inline std::string html()
                         id="messageInput"
                         placeholder="Digite sua mensagem..."
                     ></textarea>
+                    <div class="model-picker" id="modelPicker">
+                        <button class="model-trigger" id="modelTrigger" type="button" title="Selecionar modelo e cognição">
+                            <span id="modelTriggerLabel">Agent - low</span>
+                            <span class="model-caret">^</span>
+                        </button>
+                        <div class="model-popup" id="modelPopup" hidden>
+                            <div class="model-popup-section">
+                                <span class="model-popup-title">Modelo</span>
+                                <div class="model-list" id="modelList">
+                                    <button class="model-option" type="button" data-model="Agent">Agent</button>
+                                    <button class="model-option" type="button" data-model="Coder">Coder</button>
+                                    <button class="model-option" type="button" data-model="Think">GPT OS</button>
+                                    <button class="model-option" type="button" data-model="Auto">Auto</button>
+                                </div>
+                            </div>
+                            <div class="model-popup-section" id="cognitionSection">
+                                <span class="model-popup-title">Cognição</span>
+                                <input type="range" class="cognition-range" id="cognitionRange" min="0" max="4" step="1" value="1">
+                                <div class="range-labels" id="rangeLabels"></div>
+                            </div>
+                            <p class="auto-note" id="autoNote" hidden>Este modo é mais lento por envolver a troca dinâmica de modelos.</p>
+                        </div>
+                    </div>
                     <button class="send-btn-inner" id="sendBtn" title="Enviar">➤</button>
                 </div>
             </div>
