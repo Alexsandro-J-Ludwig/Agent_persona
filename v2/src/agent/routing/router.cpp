@@ -163,9 +163,9 @@ void Router::decideThink(const std::string &prompt)
 // Rota de orquestracao
 // ==============================================================
 std::tuple<ModelRole, std::string, bool, std::string> Router::route(
-    const std::string &prompt)
+    const RequestRoute &request)
 {
-    auto [select, texto] = routeDecide(prompt);
+    auto [select, texto] = routeDecide(request.prompt);
 
     if (texto.find_first_not_of(" \t\r\n") == std::string::npos)
         return {agent.model, agent.thinking, agent.audio, ""};
@@ -173,6 +173,20 @@ std::tuple<ModelRole, std::string, bool, std::string> Router::route(
     // Comando explícito tem prioridade.
     if (select)
         return {agent.model, agent.thinking, agent.audio, texto};
+
+    if (!request.model.empty())
+    {
+        const auto role = chatModelRole(request.model);
+        if (!role)
+            throw std::invalid_argument("Modelo de chat desconhecido");
+
+        const auto thinking = request.cognition.empty() ? std::string("off") : request.cognition;
+
+        if (!supportsThinkingLevel(getModel(*role).think_tags, thinking))
+            throw std::invalid_argument("Nível de raciocínio incompatível com o modelo selecionado");
+
+        return {*role, thinking, agent.audio, texto};
+    }
 
     // Classificação heurística inicial.
     applyHeuristic(texto);

@@ -24,6 +24,7 @@
 #include "src/agent/internal_tools/audio/ttsService.h"
 #include "src/configs/searxng/searxng.h"
 #include "src/agent/memory/memory.h"
+#include "src/logging/logger.h"
 
 namespace fs = std::filesystem;
 

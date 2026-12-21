@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
+#include <stdexcept>
 /*
 Declaração de uso dos modelos, atual configuração:
     - Agent: vai realizar todas as tarefas que não exigem raciocinio pesado.
@@ -21,6 +21,7 @@ melhorar a organização e arquitetura do código, como é possível ver nas pas
 enum class ModelBackend
 {
     LlmServer,
+    CPUServer,
     TTSService
 };
 
@@ -29,6 +30,7 @@ enum class ModelRole : std::size_t
     Agent,
     Coder,
     Think,
+    Decision,
     TTS,
 
     Count

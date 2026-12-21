@@ -17,11 +17,15 @@ namespace Config
     enum class Service
     {
         Llama,
+        CPU,
         Search
     };
 
     constexpr std::string_view getRemoteHost(Service service = Service::Llama)
     {
+        if (service == Service::CPU)
+            return "https://cpu.incubebots.com";
+
         return service == Service::Search
                    ? "https://search.incubebots.com"
                    : "https://api.incubebots.com";
@@ -29,6 +33,9 @@ namespace Config
 
     constexpr std::string_view getLocalHost(Service service = Service::Llama)
     {
+        if (service == Service::CPU)
+            return "http://127.0.0.1:9932";
+
         // 8888 = porta publicada no host pelo docker-compose do SearXNG
         return service == Service::Search
                    ? "http://localhost:8080"

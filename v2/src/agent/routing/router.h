@@ -11,6 +11,13 @@
 #include "src/configs/models/models.h"
 #include "src/agent/internal_tools/internalTools.h"
 
+struct RequestRoute
+{
+    std::string model = "";
+    std::string cognition = "";
+    std::string prompt;
+};
+
 struct RoutingDecision
 {
     ModelRole model = ModelRole::Agent;
@@ -28,10 +35,10 @@ class Router
 {
 public:
     explicit Router(InternalTools &tools);
-    
+
     using json = nlohmann::json;
 
-    std::tuple<ModelRole, std::string, bool, std::string> route(const std::string &prompt);
+    std::tuple<ModelRole, std::string, bool, std::string> route(const RequestRoute &request);
     static bool isToolInventoryRequest(std::string_view prompt);
 
 private:

@@ -46,9 +46,9 @@ namespace Log
             {
                 if (!line.empty())
                 {
-                    const char *tag = line.rfind("[RECOVERY]", 0) == 0 ? "RECOVERY"
+                    const char *tag = line.rfind("[RECOVERY]", 0) == 0                               ? "RECOVERY"
                                       : line.rfind("[TTS", 0) == 0 || line.rfind("[Speach]", 0) == 0 ? "TTS"
-                                      : "SYSTEM";
+                                                                                                     : "SYSTEM";
                     write(tag, line);
                 }
                 line.clear();

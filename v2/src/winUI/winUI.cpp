@@ -1,5 +1,4 @@
 #include "winUI.hpp"
-
 #include <cstdlib>
 #include <exception>
 #include <fstream>
@@ -27,13 +26,6 @@ namespace
 
     std::string loadChatPage()
     {
-        const char *useWorkspaceUi = std::getenv("AGENT_USE_WORKSPACE_UI");
-        if (!useWorkspaceUi || std::string_view(useWorkspaceUi) != "1")
-        {
-            Log::write("UI", "Carregando a interface embutida.");
-            return html();
-        }
-
         try
         {
             const auto directory = Definitions::get_workspace_path() / "chat_interface";
@@ -52,17 +44,15 @@ namespace
                     // NavigateToString não resolve os caminhos relativos dos arquivos.
                     page.replace(page.find(styleTag), styleTag.size(), "<style>\n" + stylesheet + "\n</style>");
                     page.replace(page.find(scriptTag), scriptTag.size(), "<script>\n" + script + "\n</script>");
-                    Log::write("UI", "Carregando a interface de " + directory.string());
                     return page;
                 }
+                Log::write("UI", "Interface do workspace incompleta. Carregando a página embutida.");
             }
-            Log::write("UI", "Interface do workspace ausente ou incompleta em " + directory.string());
         }
         catch (const std::exception &error)
         {
             Log::write("UI", std::string("Falha ao ler a interface do workspace: ") + error.what());
         }
-        Log::write("UI", "Carregando a interface embutida.");
         return html();
     }
 
@@ -72,29 +62,76 @@ namespace
         const char *tag = nullptr;
         switch (node.type)
         {
-        case Type::Document: tag = "div"; break;
-        case Type::Paragraph: tag = "p"; break;
-        case Type::Heading: tag = "h"; break;
-        case Type::Quote: tag = "blockquote"; break;
-        case Type::UnorderedList: tag = "ul"; break;
-        case Type::OrderedList: tag = "ol"; break;
-        case Type::ListItem: tag = "li"; break;
-        case Type::HorizontalRule: tag = "hr"; break;
-        case Type::CodeBlock: tag = "pre"; break;
-        case Type::Table: tag = "table"; break;
-        case Type::TableHead: tag = "thead"; break;
-        case Type::TableBody: tag = "tbody"; break;
-        case Type::TableRow: tag = "tr"; break;
-        case Type::TableHeaderCell: tag = "th"; break;
-        case Type::TableCell: tag = "td"; break;
-        case Type::Emphasis: tag = "em"; break;
-        case Type::Strong: tag = "strong"; break;
-        case Type::Strike: tag = "del"; break;
-        case Type::InlineCode: tag = "code"; break;
-        case Type::Link: case Type::Image: tag = "span"; break;
-        case Type::HardBreak: tag = "br"; break;
-        case Type::SoftBreak: return "\n";
-        case Type::Text: case Type::Math: case Type::RawHtml: return node.text;
+        case Type::Document:
+            tag = "div";
+            break;
+        case Type::Paragraph:
+            tag = "p";
+            break;
+        case Type::Heading:
+            tag = "h";
+            break;
+        case Type::Quote:
+            tag = "blockquote";
+            break;
+        case Type::UnorderedList:
+            tag = "ul";
+            break;
+        case Type::OrderedList:
+            tag = "ol";
+            break;
+        case Type::ListItem:
+            tag = "li";
+            break;
+        case Type::HorizontalRule:
+            tag = "hr";
+            break;
+        case Type::CodeBlock:
+            tag = "pre";
+            break;
+        case Type::Table:
+            tag = "table";
+            break;
+        case Type::TableHead:
+            tag = "thead";
+            break;
+        case Type::TableBody:
+            tag = "tbody";
+            break;
+        case Type::TableRow:
+            tag = "tr";
+            break;
+        case Type::TableHeaderCell:
+            tag = "th";
+            break;
+        case Type::TableCell:
+            tag = "td";
+            break;
+        case Type::Emphasis:
+            tag = "em";
+            break;
+        case Type::Strong:
+            tag = "strong";
+            break;
+        case Type::Strike:
+            tag = "del";
+            break;
+        case Type::InlineCode:
+            tag = "code";
+            break;
+        case Type::Link:
+        case Type::Image:
+            tag = "span";
+            break;
+        case Type::HardBreak:
+            tag = "br";
+            break;
+        case Type::SoftBreak:
+            return "\n";
+        case Type::Text:
+        case Type::Math:
+        case Type::RawHtml:
+            return node.text;
         }
 
         auto children = nlohmann::json::array();
@@ -184,8 +221,7 @@ void WinUiView::onChatControl(const char *seq, const char *req, void *arg)
     }
     catch (const std::exception &error)
     {
-        const auto result = nlohmann::json(error.what()).dump(
-            -1, ' ', true, nlohmann::json::error_handler_t::replace);
+        const auto result = nlohmann::json(error.what()).dump(-1, ' ', true, nlohmann::json::error_handler_t::replace);
         webview_return(view.window_, seq, 1, result.c_str());
     }
 }
@@ -198,8 +234,7 @@ void WinUiView::renderMarkdown(const char *seq, const char *req, void *arg)
         const auto args = nlohmann::json::parse(req);
         MarkdownRenderer markdown;
         markdown.append(args.at(0).get_ref<const std::string &>());
-        const auto result = markdownTree(markdown.document()).dump(
-            -1, ' ', true, nlohmann::json::error_handler_t::replace);
+        const auto result = markdownTree(markdown.document()).dump(-1, ' ', true, nlohmann::json::error_handler_t::replace);
         webview_return(window, seq, 0, result.c_str());
     }
     catch (const std::exception &)
@@ -216,23 +251,98 @@ void WinUiView::onSend(const char *seq, const char *req, void *arg)
 
     try
     {
-        const auto args = nlohmann::json::parse(req, nullptr, false);
-        if (!args.is_array() || args.empty() || args.size() > 2 || !args[0].is_string() ||
-            (args.size() == 2 && !args[1].is_array()))
+        const auto parsed = nlohmann::json::parse(req, nullptr, false);
+        if (parsed.is_discarded())
         {
             webview_return(view.window_, seq, 1, "\"Mensagem inválida.\"");
             return;
         }
 
-        Request request{args[0].get<std::string>(), {}};
-        const auto emptyAttachments = nlohmann::json::array();
-        const auto &attachments = args.size() == 2 ? args[1] : emptyAttachments;
+        const nlohmann::json *payload = nullptr;
+        const nlohmann::json *attachmentsPtr = nullptr;
+        Request request{};
+
+        if (parsed.is_object())
+        {
+            payload = &parsed;
+        }
+        else if (parsed.is_array())
+        {
+            if (parsed.empty() || parsed.size() > 3)
+            {
+                webview_return(view.window_, seq, 1, "\"Mensagem inválida.\"");
+                return;
+            }
+
+            if (parsed.size() == 1 && parsed[0].is_object())
+            {
+                payload = &parsed[0];
+            }
+            else
+            {
+                if (!parsed[0].is_string() || (parsed.size() >= 2 && !parsed[1].is_array()))
+                {
+                    webview_return(view.window_, seq, 1, "\"Mensagem inválida.\"");
+                    return;
+                }
+                request.prompt = parsed[0].get<std::string>();
+                if (parsed.size() >= 2)
+                    attachmentsPtr = &parsed[1];
+                if (parsed.size() == 3 && parsed[2].is_object())
+                    payload = &parsed[2];
+            }
+        }
+        else
+        {
+            webview_return(view.window_, seq, 1, "\"Mensagem inválida.\"");
+            return;
+        }
+
+        if (payload)
+        {
+            if (payload->contains("prompt"))
+            {
+                if (!(*payload)["prompt"].is_string())
+                {
+                    webview_return(view.window_, seq, 1, "\"Mensagem inválida.\"");
+                    return;
+                }
+                request.prompt = (*payload)["prompt"].get<std::string>();
+            }
+
+            if (payload->contains("attachments"))
+            {
+                if (!(*payload)["attachments"].is_array())
+                {
+                    webview_return(view.window_, seq, 1, "\"Anexos inválidos.\"");
+                    return;
+                }
+                attachmentsPtr = &(*payload)["attachments"];
+            }
+
+            if (payload->contains("cognition") && (*payload)["cognition"].is_string())
+                request.cognition = (*payload)["cognition"].get<std::string>();
+
+            if (payload->contains("model") && (*payload)["model"].is_string())
+                request.model = (*payload)["model"].get<std::string>();
+        }
+
+        static const nlohmann::json emptyAttachments = nlohmann::json::array();
+        const nlohmann::json &attachments = attachmentsPtr ? *attachmentsPtr : emptyAttachments;
+
         for (const auto &file : attachments)
         {
+            if (!file.is_object())
+            {
+                webview_return(view.window_, seq, 1, "\"Anexo inválido.\"");
+                return;
+            }
+
+            const std::string dataKey = file.contains("data") ? "data" : "base64";
             Attachment attachment{
                 file.at("name").get<std::string>(),
                 file.at("mime").get<std::string>(),
-                file.at(file.contains("data") ? "data" : "base64").get<std::string>()};
+                file.at(dataKey).get<std::string>()};
 
             if (attachment.mime != "image/jpeg" && attachment.mime != "text/plain")
             {
@@ -248,6 +358,7 @@ void WinUiView::onSend(const char *seq, const char *req, void *arg)
                 webview_return(view.window_, seq, 1, "\"A imagem precisa ser convertida para JPEG.\"");
                 return;
             }
+
             request.attachments.push_back(std::move(attachment));
         }
 
@@ -256,6 +367,7 @@ void WinUiView::onSend(const char *seq, const char *req, void *arg)
             webview_return(view.window_, seq, 1, "\"Digite uma mensagem ou anexe um arquivo.\"");
             return;
         }
+
         view.onPrompt_(std::move(request));
         webview_return(view.window_, seq, 0, "null");
     }
@@ -359,7 +471,8 @@ double WinUiView::stopThinking()
 {
     eval(eventScript({"stopThinking"}));
     return std::chrono::duration<double>(
-        std::chrono::steady_clock::now() - generationStart_).count();
+               std::chrono::steady_clock::now() - generationStart_)
+        .count();
 }
 
 void WinUiView::showSpeechPhrase(const std::string &phrase)

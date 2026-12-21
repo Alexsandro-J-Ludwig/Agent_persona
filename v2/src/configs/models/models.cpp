@@ -33,6 +33,15 @@ const std::vector<Model> MODEL_LIST = {
         0,
     },
     {
+        "Spark",
+        ModelRole::Decision,
+        ModelBackend::CPUServer,
+        8192,
+        8192,
+        {"off", "low", "medium", "high", "max"},
+        0,
+    },
+    {
         "libs/piper/piper-models/pt_BR-faber-medium.onnx",
         ModelRole::TTS,
         ModelBackend::TTSService,

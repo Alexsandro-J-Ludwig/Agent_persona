@@ -14,4 +14,6 @@ struct Request
 {
     std::string prompt;
     std::vector<Attachment> attachments;
+    std::string model;
+    std::string cognition;
 };

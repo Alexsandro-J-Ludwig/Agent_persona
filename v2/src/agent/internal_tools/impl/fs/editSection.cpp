@@ -1,11 +1,13 @@
 #include "internalTools.h"
 #include "definitions.h"
+#include "fileEditRevision.hpp"
 
 #include <atomic>
 #include <cstdint>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -137,12 +139,16 @@ ToolResult InternalTools::editSection(const std::string &arguments)
     {
         const auto args = json::parse(arguments);
 
-        for (const char *key : {"filePath", "startLine", "endLine", "oldContent", "newContent"})
+        for (const char *key : {"filePath", "startLine", "endLine", "newContent"})
             if (!args.contains(key))
                 return {false, "", std::string("Falta o argumento obrigatório: ") + key};
 
+        const bool useRevision = args.contains("revision");
+        if (useRevision == args.contains("oldContent"))
+            return {false, "", "Informe revision ou oldContent, um por vez. Para obter revision, use readFile com forEdit=true."};
+
         const std::string fileName = args["filePath"].get<std::string>();
-        const std::string oldContent = args["oldContent"].get<std::string>();
+        const std::string expected = args.at(useRevision ? "revision" : "oldContent").get<std::string>();
         const std::string newContent = args["newContent"].get<std::string>();
 
         if (!args["startLine"].is_number_integer() || !args["endLine"].is_number_integer())
@@ -157,10 +163,10 @@ ToolResult InternalTools::editSection(const std::string &arguments)
         const size_t startLine = static_cast<size_t>(startRaw);
         const size_t endLine = static_cast<size_t>(endRaw);
 
-        if (endLine - startLine + 1 > 300)
+        if (endLine - startLine + 1 > FileEditRevision::maxRangeLines)
             return {false, "", "A seção excede 300 linhas. Edite em partes menores."};
 
-        if (oldContent.size() > 200000 || newContent.size() > 200000)
+        if (expected.size() > 200000 || newContent.size() > 200000)
             return {false, "", "Conteúdo excede o limite de 200000 bytes"};
 
         const fs::path workspace = fs::canonical(Definitions::ensure_workspace());
@@ -181,9 +187,12 @@ ToolResult InternalTools::editSection(const std::string &arguments)
         if (!Definitions::allowedExt.contains(target.extension().string()))
             return {false, "", "Extensão de arquivo não permitida"};
 
+        // editFile também passa por aqui. Compare e grave sob o mesmo bloqueio.
+        static std::mutex editMutex;
+        const std::lock_guard lock(editMutex);
         const std::string content = readWholeFile(target);
 
-        if (content.size() > 10 * 1024 * 1024)
+        if (content.size() > FileEditRevision::maxFileBytes)
             return {false, "", "Arquivo excede o limite de 10 MB"};
 
         if (content.find('\0') != std::string::npos)
@@ -195,16 +204,25 @@ ToolResult InternalTools::editSection(const std::string &arguments)
         if (endLine > linhas.size())
             return {false, "", std::format("Linha final inexistente. Total de linhas: {}", linhas.size())};
 
-        std::string currentBlock;
-        for (size_t i = startLine - 1; i < endLine; ++i)
+        if (useRevision)
         {
-            currentBlock += linhas[i];
-            if (i + 1 < endLine)
-                currentBlock += '\n';
+            if (expected != FileEditRevision::make(content, startLine, endLine))
+                return {false, "", "A revisão não corresponde ao arquivo ou ao intervalo atual. "
+                                   "Leia o trecho novamente com readFile e forEdit=true antes de repetir a edição."};
         }
-
-        if (currentBlock != oldContent)
-            return {false, "", "O conteúdo atual do intervalo não corresponde a oldContent. Conteúdo atual:\n" + currentBlock};
+        else
+        {
+            std::string currentBlock;
+            for (size_t i = startLine - 1; i < endLine; ++i)
+            {
+                if (i > startLine - 1)
+                    currentBlock += '\n';
+                currentBlock += linhas[i];
+            }
+            if (currentBlock != expected)
+                return {false, "", "O intervalo não corresponde a oldContent. "
+                                   "Leia as mesmas linhas com readFile e forEdit=true, e repita usando revision."};
+        }
 
         std::vector<std::string> novas(linhas.begin(), linhas.begin() + (startLine - 1));
         const auto bloco = splitLines(newContent);
