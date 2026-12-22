@@ -71,7 +71,7 @@ inline std::string html()
                                 <div class="model-list" id="modelList">
                                     <button class="model-option" type="button" data-model="Agent">Agent</button>
                                     <button class="model-option" type="button" data-model="Coder">Coder</button>
-                                    <button class="model-option" type="button" data-model="Think">GPT OS</button>
+                                    <button class="model-option" type="button" data-model="Think">Think</button>
                                     <button class="model-option" type="button" data-model="Auto">Auto</button>
                                 </div>
                             </div>

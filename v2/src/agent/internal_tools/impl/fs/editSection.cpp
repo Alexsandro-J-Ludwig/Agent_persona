@@ -144,11 +144,12 @@ ToolResult InternalTools::editSection(const std::string &arguments)
                 return {false, "", std::string("Falta o argumento obrigatório: ") + key};
 
         const bool useRevision = args.contains("revision");
-        if (useRevision == args.contains("oldContent"))
-            return {false, "", "Informe revision ou oldContent, um por vez. Para obter revision, use readFile com forEdit=true."};
+        const bool useOldContent = args.contains("oldContent");
+        if (useRevision && useOldContent)
+            return {false, "", "Informe apenas um entre revision e oldContent."};
 
         const std::string fileName = args["filePath"].get<std::string>();
-        const std::string expected = args.at(useRevision ? "revision" : "oldContent").get<std::string>();
+        const std::string expected = args.value(useRevision ? "revision" : "oldContent", std::string{});
         const std::string newContent = args["newContent"].get<std::string>();
 
         if (!args["startLine"].is_number_integer() || !args["endLine"].is_number_integer())
@@ -210,7 +211,7 @@ ToolResult InternalTools::editSection(const std::string &arguments)
                 return {false, "", "A revisão não corresponde ao arquivo ou ao intervalo atual. "
                                    "Leia o trecho novamente com readFile e forEdit=true antes de repetir a edição."};
         }
-        else
+        else if (useOldContent)
         {
             std::string currentBlock;
             for (size_t i = startLine - 1; i < endLine; ++i)

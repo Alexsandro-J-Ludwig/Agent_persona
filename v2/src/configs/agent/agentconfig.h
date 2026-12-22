@@ -14,7 +14,7 @@ namespace Config
     static constexpr std::size_t max_rounds = 128;
     static constexpr std::size_t max_bytes = 64 * 8192;
     // ------ Experiment: bypass lazy tool-group activation. ------
-    static constexpr bool expose_all_tools = true;
+    static constexpr bool expose_all_tools = false;
 
     std::string getSystemPrompt(ModelRole role, std::string_view thinking, bool toolsEnabled) const
     {

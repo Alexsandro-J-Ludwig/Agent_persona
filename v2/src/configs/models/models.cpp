@@ -6,7 +6,7 @@
 const std::vector<Model> MODEL_LIST = {
     // ============ REMOTE ==================
     {
-        "qwen3.5-9b",
+        "qwen3.5-9b:LATEST",
         ModelRole::Agent,
         ModelBackend::LlmServer,
         131072,
@@ -15,24 +15,24 @@ const std::vector<Model> MODEL_LIST = {
         30 * MINUTE,
     },
     {
-        "qwen4",
+        "qwen3-next-80b-a3b-thinking:LATEST",
         ModelRole::Coder,
+        ModelBackend::LlmServer,
+        131072,
+        16384,
+        {"off", "low", "medium", "high", "max"},
+        0,
+    },
+    {
+        "NemoChonk-Nano-95B-A7B",
+        ModelRole::Think,
         ModelBackend::LlmServer,
         65536,
         16384,
-        {"off", "low", "high", "xhigh"},
+        {"off", "low", "medium", "high", "max"},
         0,
     },
-    // {
-    //     "qwen3-next-80b-a3b-thinking:LATEST",
-    //     ModelRole::Think,
-    //     ModelBackend::LlmServer,
-    //     32768,
-    //     16384,
-    //     {"off", "low", "medium", "high", "max"},
-    //     0,
-    // },
-    {
+    /* {
         "gpt-oss",
         ModelRole::Think,
         ModelBackend::LlmServer,
@@ -40,7 +40,7 @@ const std::vector<Model> MODEL_LIST = {
         16384,
         {"off", "low", "medium", "high", "max"},
         0,
-    },
+    }, */
     {
         "Spark",
         ModelRole::Decision,

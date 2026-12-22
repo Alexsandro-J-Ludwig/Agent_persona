@@ -26,8 +26,8 @@ ToolResult InternalTools::editFile(const std::string &arguments)
         const auto args = json::parse(arguments);
 
         if (!args.contains("filePath") || !args.contains("line") ||
-            !args.contains("oldContent") || !args.contains("newContent"))
-            return {false, "", "Faltam argumentos obrigatórios: filePath, line, oldContent, newContent"};
+            !args.contains("newContent"))
+            return {false, "", "Faltam argumentos obrigatórios: filePath, line, newContent"};
 
         if (!args["line"].is_number_integer())
             return {false, "", "O campo 'line' deve ser um inteiro"};
@@ -37,8 +37,10 @@ ToolResult InternalTools::editFile(const std::string &arguments)
             {"filePath", args["filePath"]},
             {"startLine", args["line"]},
             {"endLine", args["line"]},
-            {"oldContent", args["oldContent"]},
             {"newContent", args["newContent"]}};
+
+        if (args.contains("oldContent"))
+            delegated["oldContent"] = args["oldContent"];
 
         return editSection(delegated.dump());
     }
