@@ -29,7 +29,7 @@ inline constexpr const char *js = R"Javascript(
     // Configuração de modelo e cognição
     const modelLevels = {
         Agent: ['off', 'low', 'medium', 'high', 'max'],
-        Coder: ['off', 'low', 'high', 'x-high'],
+        Coder: ['off', 'low', 'high', 'max'],
         Think: ['off', 'low', 'medium', 'high', 'max']
     };
     function readPreference(key) {
@@ -50,9 +50,9 @@ inline constexpr const char *js = R"Javascript(
 
     let currentModel = readPreference('incube_model') || 'Agent';
     let currentCognition = readPreference('incube_cognition') || 'low';
-    if (currentCognition === 'xhigh') currentCognition = 'x-high';
+    if (currentCognition === 'max') currentCognition = 'max';
     let isAutoMode = readPreference('incube_auto') === 'true';
-    if (currentModel === 'GPT OS') currentModel = 'Think';
+    if (currentModel === 'Think') currentModel = 'Think';
     if (isAutoMode) currentModel = 'Auto';
     if (currentModel !== 'Auto' && !modelLevels[currentModel]) {
         currentModel = 'Agent';
@@ -528,7 +528,7 @@ R"Javascript(
     });
 
     // ---- Seletor de modelo e cognição ----
-    const modelLabels = { Agent: 'Agent', Coder: 'Coder', Think: 'GPT OS', Auto: 'Auto' };
+    const modelLabels = { Agent: 'Agent', Coder: 'Coder', Think: 'Think', Auto: 'Auto' };
 
     function updateTriggerLabel() {
         if (isAutoMode) {

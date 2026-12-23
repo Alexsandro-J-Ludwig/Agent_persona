@@ -15,12 +15,12 @@ const std::vector<Model> MODEL_LIST = {
         30 * MINUTE,
     },
     {
-        "qwen4",
+        "nemochonk-95b",
         ModelRole::Coder,
         ModelBackend::LlmServer,
-        65536,
-        16384,
-        {"off", "low", "high", "xhigh"},
+        1048576,
+        524288,
+        {"off", "low", "high", "max"},
         0,
     },
     // {
@@ -33,7 +33,7 @@ const std::vector<Model> MODEL_LIST = {
     //     0,
     // },
     {
-        "gpt-oss",
+        "gpt-oss-120b",
         ModelRole::Think,
         ModelBackend::LlmServer,
         32768,

@@ -48,13 +48,62 @@ namespace Definitions
     }
 
     inline const std::set<std::string> allowedExt = {
-        // Código
-        ".py", ".cpp", ".hpp", ".h", ".java", ".rs", ".c", ".cs",
-        ".html", ".css", ".ts", ".js",
+        // Linguagens de programação
+        ".py",
+        ".cpp",
+        ".hpp",
+        ".h",
+        ".java",
+        ".rs",
+        ".c",
+        ".cs",
+        ".go",
+        ".swift",
+        ".kt",
+        ".scala",
+        ".php",
+        ".rb",
+        ".lua",
+        ".dart",
 
-        // Texto e dados
-        ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml",
-        ".toml", ".ini", ".log"};
+        // Compilados/headers
+        ".m",
+        ".mm",
+        ".sol",
+        ".proto",
+
+        // Frontend/Scripting
+        ".html",
+        ".css",
+        ".ts",
+        ".js",
+        ".jsx",
+        ".tsx",
+        ".vue",
+        ".svelte",
+        ".astro",
+
+        // Shell/Automation
+        ".sh",
+        ".ps1",
+
+        // Dados/Configuração
+        ".txt",
+        ".md",
+        ".csv",
+        ".json",
+        ".xml",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".ini",
+        ".log",
+        ".sql",
+
+        // Científico/Estatístico
+        ".r",
+        ".jl",
+    };
 }
 
 #endif
