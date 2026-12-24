@@ -104,3 +104,6 @@ desktop.ini
 /v2/src/services/tts/models/
 *.gguf
 /v2/src/agent/internal_tools/audio/models/
+/oldest
+/v2/libs/piper/windows
+.v2/build-ucrt64
