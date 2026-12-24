@@ -6,7 +6,9 @@
 #include <string>
 
 #ifdef _WIN32
+#if defined(_WIN32)
 #include <windows.h>
+#endif
 #else
 #include <dlfcn.h>
 #endif

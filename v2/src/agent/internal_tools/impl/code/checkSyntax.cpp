@@ -4,7 +4,19 @@
 #include "compilerProcess.h"
 #include <boost/filesystem.hpp>
 
-#include <boost/process/v1.hpp>
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
+#  include <boost/process/v1.hpp>
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
+namespace bp = boost::process::v1;
+#else
+namespace bp = boost::process;
+#endif
+#else
+#  include <boost/process.hpp>
+namespace bp = boost::process;
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -17,7 +29,12 @@
 #include <string>
 
 namespace fs = std::filesystem;
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
 namespace bp = boost::process::v1;
+#else
+namespace bp = boost::process;
+#endif
 
 namespace
 {

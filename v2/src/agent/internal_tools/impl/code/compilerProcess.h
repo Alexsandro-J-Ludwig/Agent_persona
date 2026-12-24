@@ -1,6 +1,19 @@
 #pragma once
 
-#include <boost/process/v1.hpp>
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
+#  include <boost/process/v1.hpp>
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
+namespace bp = boost::process::v1;
+#else
+namespace bp = boost::process;
+#endif
+#else
+#  include <boost/process.hpp>
+namespace bp = boost::process;
+#endif
+
 #include <chrono>
 #include <mutex>
 #include <string>
@@ -10,7 +23,12 @@
 // ====== PROCESSOS DE COMPILAÇÃO: SEM SHELL E COM DIAGNÓSTICOS LIMITADOS ======
 namespace CompilerProcess
 {
-    namespace bp = boost::process::v1;
+#include <boost/version.hpp>
+#if BOOST_VERSION >= 108600
+namespace bp = boost::process::v1;
+#else
+namespace bp = boost::process;
+#endif
     inline std::mutex compilerMutex;
 
     struct Result

@@ -15,7 +15,9 @@
 #include <atomic>
 #include <iterator>
 #include <system_error>
+#if defined(_WIN32)
 #include <Windows.h>
+#endif
 
 #include <system_error>
 

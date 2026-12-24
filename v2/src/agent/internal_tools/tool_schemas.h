@@ -418,6 +418,44 @@ namespace ToolSchemas
                         {"url"});
     }
 
+    inline json initDocker()
+    {
+        return makeTool(
+            "initDocker",
+            "Start the persistent non-root Docker sandbox container (Ubuntu 24.04) mirroring the agent workspace at /workspace, "
+            "with a hard 2 GiB memory limit, dropped capabilities and no host Docker socket mount. "
+            "Returns the active container ID and resolved workspace path. "
+            "Call once before execDocker; does not modify files outside the workspace. "
+            "Example: {}.",
+            json::object(),
+            json::array());
+    }
+
+    inline json execDocker()
+    {
+        return makeTool(
+            "execDocker",
+            "Execute a shell command inside the already running Docker sandbox at /workspace as the non-root user. "
+            "Use for builds, tests, package checks or scripts scoped to the mirrored workspace; never targets files outside /workspace. "
+            "Returns exit_code, timed_out and combined stdout/stderr output. Call initDocker first if no container is running. "
+            "Example: {\"command\":\"ls -la && python3 --version\",\"timeout_sec\":60}.",
+            {{"command", nonempty("Shell command executed via 'bash -lc' inside /workspace.")},
+             {"timeout_sec", integer("Maximum execution time in seconds before terminating.", 1, 900, 120)}},
+            {"command"});
+    }
+
+    inline json closeDocker()
+    {
+        return makeTool(
+            "closeDocker",
+            "Stop and remove the Docker Compose sandbox stack (including orphan containers for the sandbox project) "
+            "without deleting the built image or any files inside the mirrored workspace. "
+            "Safe to call when cleaning up after execDocker sessions; does not require a PID. "
+            "Example: {}.",
+            json::object(),
+            json::array());
+    }
+
     inline const std::vector<ToolGroup> &groups()
     {
         static const std::vector<ToolGroup> g = {
@@ -429,6 +467,10 @@ namespace ToolSchemas
              json::array({getUrls(), getHTML(), inspectUI()})},
             {"fact", "Persistent user and project knowledge: recall before rediscovery and save verified repository findings without duplicates. Separate from recorded chat history.",
              json::array({rememberFact(), forgetFact(), searchFacts(), listFacts()})},
+            {"docker_sandbox",
+             "Lifecycle-managed Ubuntu 24.04 Docker sandbox mirroring the workspace at /workspace with a 2 GiB RAM cap and non-root execution: "
+             "start (initDocker), run commands (execDocker), and tear down (closeDocker).",
+             json::array({initDocker(), execDocker(), closeDocker()})},
             {"utils", "Arithmetic on two numbers.", json::array({calculator()})},
             {"code", "Workspace source only: check syntax, build a persistent executable without running, or run a noninteractive sandbox test.",
              json::array({checkSyntax(), buildCode(), runCode()})},

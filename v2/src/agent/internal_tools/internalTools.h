@@ -117,8 +117,11 @@ private:
     ToolResult agora(const std::string &arguments);
     ToolResult readPDF(const std::string &arguments);
     ToolResult inspectUI(const std::string &arguments);
+    ToolResult initDocker(const std::string &arguments);
+    ToolResult execDocker(const std::string &arguments);
+    ToolResult closeDocker(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 30> TOOLS =
+    inline static const std::array<ToolInfo, 33> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -128,6 +131,9 @@ private:
           {"calculator", ToolCaller::Model, &InternalTools::calculator},
           {"searchFiles", ToolCaller::Model, &InternalTools::searchFiles},
           {"listDirectory", ToolCaller::Model, &InternalTools::listDirectory},
+          {"initDocker", ToolCaller::Model, &InternalTools::initDocker},
+          {"execDocker", ToolCaller::Model, &InternalTools::execDocker},
+          {"closeDocker", ToolCaller::Model, &InternalTools::closeDocker},
           {"readFile", ToolCaller::Model, &InternalTools::readFile},
           {"getUrls", ToolCaller::Model, &InternalTools::getUrls},
           {"getHTML", ToolCaller::Model, &InternalTools::getHTML},

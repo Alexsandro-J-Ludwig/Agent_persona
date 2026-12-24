@@ -17,7 +17,9 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#if defined(_WIN32)
 #include <Windows.h>
+#endif
 #endif
 
 namespace fs = std::filesystem;

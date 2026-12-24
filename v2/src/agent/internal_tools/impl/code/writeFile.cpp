@@ -10,7 +10,9 @@
 
 #ifdef _WIN32
 #define NOMINMAX
+#if defined(_WIN32)
 #include <Windows.h>
+#endif
 #else
 #include <fcntl.h>
 #include <unistd.h>

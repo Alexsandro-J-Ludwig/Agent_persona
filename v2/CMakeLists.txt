@@ -99,7 +99,10 @@ find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PORTAUDIO REQUIRED IMPORTED_TARGET portaudio-2.0)
 pkg_check_modules(POPPLER_CPP REQUIRED IMPORTED_TARGET poppler-cpp)
-find_package(SndFile CONFIG REQUIRED)
+pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
+if(NOT TARGET SndFile::sndfile)
+    add_library(SndFile::sndfile ALIAS PkgConfig::SNDFILE)
+endif()
 find_package(SQLite3 REQUIRED)
 find_package(Boost REQUIRED COMPONENTS filesystem system)
 
@@ -107,13 +110,19 @@ find_package(Boost REQUIRED COMPONENTS filesystem system)
 # Normaliza o prefixo MSYS2 (bin/../include) para não duplicar
 # o diretório implícito do compilador e quebrar include_next.
 foreach(AUDIO_DEPENDENCY IN ITEMS SndFile::sndfile PkgConfig::PORTAUDIO)
-    get_target_property(AUDIO_INCLUDE_DIRS ${AUDIO_DEPENDENCY} INTERFACE_INCLUDE_DIRECTORIES)
+    get_target_property(_IS_ALIAS ${AUDIO_DEPENDENCY} ALIASED_TARGET)
+    if(_IS_ALIAS)
+        set(_TARGET_TO_EDIT "${_IS_ALIAS}")
+    else()
+        set(_TARGET_TO_EDIT "${AUDIO_DEPENDENCY}")
+    endif()
+    get_target_property(AUDIO_INCLUDE_DIRS ${_TARGET_TO_EDIT} INTERFACE_INCLUDE_DIRECTORIES)
     set(AUDIO_NORMALIZED_INCLUDE_DIRS "")
     foreach(AUDIO_INCLUDE_DIR IN LISTS AUDIO_INCLUDE_DIRS)
         cmake_path(NORMAL_PATH AUDIO_INCLUDE_DIR OUTPUT_VARIABLE AUDIO_NORMALIZED_INCLUDE_DIR)
         list(APPEND AUDIO_NORMALIZED_INCLUDE_DIRS "${AUDIO_NORMALIZED_INCLUDE_DIR}")
     endforeach()
-    set_property(TARGET ${AUDIO_DEPENDENCY} PROPERTY
+    set_property(TARGET ${_TARGET_TO_EDIT} PROPERTY
         INTERFACE_INCLUDE_DIRECTORIES "${AUDIO_NORMALIZED_INCLUDE_DIRS}")
 endforeach()
 
