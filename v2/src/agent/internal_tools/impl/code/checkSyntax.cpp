@@ -375,6 +375,79 @@ if rows:
             {fs::absolute(file).string()});
     }
 
+    static ProcessResult analyzeAdditional(const fs::path &file, const std::string &extension)
+    {
+        std::vector<std::string> candidates;
+        std::vector<std::string> arguments;
+        const auto path = fs::absolute(file).string();
+        if (extension == ".php")
+        {
+            candidates = {"php"};
+            arguments = {"-n", "-l", path};
+        }
+        else if (extension == ".go")
+        {
+            candidates = {"gofmt"};
+            arguments = {"-e", path};
+        }
+        else if (extension == ".lua")
+        {
+            candidates = {"luac", "luac5.4", "luac5.3"};
+            arguments = {"-p", path};
+        }
+        else
+        {
+            candidates = {"node", "nodejs"};
+            if (extension == ".js" || extension == ".mjs" || extension == ".cjs")
+                arguments = {"--check", path};
+            else
+                arguments = {"-e", R"(
+const fs = require('fs'), path = require('path');
+const filename = process.argv[1], ext = path.extname(filename).toLowerCase();
+function dependency(name) {
+    const roots = [process.cwd(), path.dirname(filename), path.dirname(process.execPath),
+        path.resolve(path.dirname(process.execPath), '../lib'),
+        path.join(process.env.APPDATA || '', 'npm')];
+    try { return require(require.resolve(name, {paths: roots})); }
+    catch (e) { console.error('Missing validator package: ' + name); process.exit(78); }
+}
+(async () => {
+    const source = fs.readFileSync(filename, 'utf8');
+    if (ext === '.css') {
+        dependency('css-tree').parse(source, {
+            onParseError(error) { throw error; }
+        });
+    } else if (ext === '.html') {
+        const {HtmlValidate} = dependency('html-validate');
+        const report = await new HtmlValidate({extends: ['html-validate:recommended']})
+            .validateString(source, filename);
+        for (const result of report.results)
+            for (const message of result.messages)
+                console.error(message.line + ':' + message.column + ' ' + message.message);
+        if (!report.valid) process.exitCode = 1;
+    } else {
+        const ts = dependency('typescript');
+        const result = ts.transpileModule(source, {
+            fileName: filename, reportDiagnostics: true,
+            compilerOptions: {jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.Latest}
+        });
+        const errors = (result.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
+        for (const error of errors)
+            console.error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
+        if (errors.length) process.exitCode = 1;
+    }
+})().catch(error => { console.error(error.message); process.exitCode = 1; });
+)", path};
+        }
+        const auto executable = findExecutable(candidates);
+        if (executable.empty())
+            return {-1, "", "Validador ausente no PATH: " + candidates.front(), false};
+        auto result = runProcess(executable, arguments);
+        if (result.exitCode == 78)
+            result.executed = false;
+        return result;
+    }
+
     // JSON
     static ProcessResult analyzeJson(const fs::path &file)
     {
@@ -436,6 +509,11 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
             result = analyzeJava(file);
         else if (extension == ".cs")
             result = analyzeCSharp(file);
+        else if (extension == ".php" || extension == ".go" || extension == ".lua" ||
+                 extension == ".js" || extension == ".mjs" || extension == ".cjs" ||
+                 extension == ".ts" || extension == ".jsx" || extension == ".tsx" ||
+                 extension == ".html" || extension == ".css")
+            result = analyzeAdditional(file, extension);
         else if (extension == ".json")
             result = analyzeJson(file);
         else if (extension == ".xml")

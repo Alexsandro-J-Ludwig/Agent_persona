@@ -95,6 +95,7 @@ FetchContent_MakeAvailable(md4c)
 # -------------------------
 
 find_package(OpenSSL REQUIRED)
+find_package(LibXml2 REQUIRED)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PORTAUDIO REQUIRED IMPORTED_TARGET portaudio-2.0)
@@ -206,11 +207,6 @@ if(WIN32)
 
     target_sources(agent PRIVATE
         src/winUI/winUI.cpp
-        src/agent/internal_tools/impl/sandbox/sandbox_windows.cpp
-    )
-else()
-    target_sources(agent PRIVATE
-        src/agent/internal_tools/impl/sandbox/sandbox_linux.cpp
     )
 endif()
 
@@ -263,6 +259,7 @@ target_link_libraries(
 
         PkgConfig::PORTAUDIO
         PkgConfig::POPPLER_CPP
+        LibXml2::LibXml2
         SndFile::sndfile
         SQLite::SQLite3
         Boost::boost
@@ -294,23 +291,4 @@ if(WIN32)
             userenv
             ole32
     )
-endif()
-
-if(UNIX AND NOT APPLE)
-    find_program(BWRAP_EXECUTABLE bwrap)
-
-    if(NOT BWRAP_EXECUTABLE)
-        message(WARNING
-            "Bubblewrap (bwrap) não encontrado. "
-            "O sandbox Linux não poderá executar código."
-        )
-    else()
-        message(STATUS "Bubblewrap encontrado: ${BWRAP_EXECUTABLE}")
-
-        target_compile_definitions(
-            agent
-            PRIVATE
-                SANDBOX_BWRAP_PATH="${BWRAP_EXECUTABLE}"
-        )
-    endif()
 endif()

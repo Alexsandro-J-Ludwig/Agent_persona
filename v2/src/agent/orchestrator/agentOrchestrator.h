@@ -51,6 +51,7 @@ private:
     std::size_t toolFailures = 0;
     std::vector<std::string> completedActions;
     ChatResult streamWithContextRecovery(
+        const Model &model,
         const std::function<ChatResult(const std::vector<Llama::json> &)> &stream,
         const std::string &visibleText);
 

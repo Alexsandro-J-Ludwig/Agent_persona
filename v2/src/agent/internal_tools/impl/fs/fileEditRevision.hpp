@@ -9,8 +9,7 @@
 
 namespace FileEditRevision
 {
-    inline constexpr std::size_t maxFileBytes = 10 * 1024 * 1024;
-    inline constexpr std::size_t maxRangeLines = 300;
+    inline constexpr std::size_t maxFileBytes = 25 * 1024 * 1024;
 
     inline std::string make(std::string_view content, std::size_t start, std::size_t end)
     {

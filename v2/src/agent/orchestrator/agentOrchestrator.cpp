@@ -47,6 +47,8 @@ std::tuple<ModelRole, std::string, bool, std::string> Orquestrador::selectModel(
     tools.setStopToken(token);
     if (stopRequested())
         throw Llama::Cancelled{};
+    if (!manager.getHistory().empty())
+        manager.checkpoint();
     const auto result = router.route({request.model, request.cognition, request.prompt});
     if (stopRequested())
         throw Llama::Cancelled{};
@@ -165,6 +167,8 @@ PriorityDecision Orquestrador::classifyPriority(std::string_view prompt)
     {
         try
         {
+            if (model == ModelRole::Agent && !manager.getHistory().empty())
+                manager.checkpoint();
             const auto decision = parse(llama.decision(instruction, 32, model));
             if (decision && decision->intent != PriorityIntent::Unclear)
                 return *decision;
@@ -201,6 +205,7 @@ void Orquestrador::resumeAfterQuestion()
 }
 
 ChatResult Orquestrador::streamWithContextRecovery(
+    const Model &model,
     const std::function<ChatResult(const std::vector<Llama::json> &)> &stream,
     const std::string &visibleText)
 {
@@ -216,7 +221,7 @@ ChatResult Orquestrador::streamWithContextRecovery(
             throw Llama::Cancelled{};
 
         const auto partial = visibleText.substr(start);
-        manager.forceCompression(error.contextSize);
+        manager.recoverOverflow(model, error.contextSize);
 
         if (token.stop_requested())
             throw Llama::Cancelled{};
@@ -241,24 +246,26 @@ std::string Orquestrador::answerPriority(const Request &request, ModelRole role,
 {
     manager.addUserMessage(request);
     manager.alterSystemHistory(role, "off", false);
-    manager.compressIfNeeded(role);
+    const auto model = getModel(role);
+    manager.prepareContext(model, nlohmann::json::array());
 
     std::string answer;
     try
     {
-        const auto result = streamWithContextRecovery([&](const std::vector<Llama::json> &messages)
+        const auto result = streamWithContextRecovery(model, [&](const std::vector<Llama::json> &messages)
         {
             auto history = messages;
             history.front()["content"].get_ref<std::string &>() +=
                 "\nThe current task is paused for a side question. Answer only the latest user question "
                 "using the recorded evidence. Distinguish completed work from plans. Keep the answer concise.";
-            return llama.chatStream(getModel(role), history, [&](const std::string &chunk)
+            return llama.chatStream(model, history, [&](const std::string &chunk)
             {
                 answer += chunk;
                 if (onChunk)
                     onChunk(chunk);
             }, {}, "off");
         }, answer);
+        manager.recordUsage(result);
         answer = result.response;
     }
     catch (const Llama::Cancelled &)
@@ -395,7 +402,9 @@ std::string Orquestrador::run(
 
         // A transferência pode mudar o limite entre duas chamadas da mesma tarefa.
         checkStop();
-        manager.compressIfNeeded(role);
+        const nlohmann::json activeTools =
+            toolsAllowed ? tools.getSchema() : nlohmann::json::array();
+        manager.prepareContext(model, activeTools);
 
         speech.resume();
         checkStop();
@@ -420,14 +429,11 @@ std::string Orquestrador::run(
                 thinkChunk(chunk);
         };
 
-        const nlohmann::json activeTools =
-            toolsAllowed ? tools.getSchema() : nlohmann::json::array();
-
         const auto stream = [&](std::string_view effort)
         {
             try
             {
-                auto result = streamWithContextRecovery([&](const std::vector<Llama::json> &messages)
+                auto result = streamWithContextRecovery(model, [&](const std::vector<Llama::json> &messages)
                 {
                     return llama.chatStream(model, messages, onModelChunk, onModelThink, effort, activeTools);
                 }, roundText);
@@ -462,6 +468,7 @@ std::string Orquestrador::run(
         }
 
         checkStop();
+        manager.recordUsage(response);
         manager.addHistory(
             "assistant",
             response.response,
@@ -478,7 +485,7 @@ std::string Orquestrador::run(
                 {
                     const auto verification = tools.execute(
                                                        ToolCaller::System, "verifyResponse",
-                                                       nlohmann::json{{"request", activePrompt},
+                                                       nlohmann::json{{"role", model.role}, {"request", activePrompt},
                                                                       {"response", response.response},
                                                                       {"executed_tools", executedTools}}
                                                            .dump())
@@ -546,9 +553,7 @@ std::string Orquestrador::run(
         }
         executedTools.push_back(std::move(batch));
 
-        taskManager.toolCalling(
-            response.toolCalls,
-            [&](const std::string &name, const std::string &id, const ToolResult &r)
+        const auto onResult = [&](const std::string &name, const std::string &id, const ToolResult &r)
             {
                 if (r.success)
                 {
@@ -557,9 +562,8 @@ std::string Orquestrador::run(
                     const auto call = std::find_if(calls.begin(), calls.end(), [&](const auto &entry)
                                                    { return entry.value("id", std::string{}) == id; });
                     if (completedActions.size() < 8 && call != calls.end() &&
-                        (name == "writeFile" || name == "editFile" || name == "editSection" ||
-                         name == "copyFile" || name == "deleteFile" || name == "makeDir" ||
-                         name == "buildCode" || name == "runCode"))
+                        (name == "writeFile" || name == "editFile" ||
+                         name == "copyFile" || name == "deleteFile" || name == "makeDir"))
                     {
                         const auto arguments = ResponseRecovery::summarizeArguments(call->at("function").value("arguments", nlohmann::json::object()));
                         std::string target;
@@ -636,7 +640,32 @@ std::string Orquestrador::run(
 
                 if (onTool)
                     onTool(name, r);
-            });
+            };
+
+        // A compressão altera o histórico e só pode ocorrer entre rodadas.
+        auto regularCalls = nlohmann::json::array();
+        for (const auto &call : response.toolCalls)
+        {
+            if (call.at("function").at("name") != "compressContext")
+            {
+                regularCalls.push_back(call);
+                continue;
+            }
+            ToolResult result;
+            const auto &raw = call.at("function").at("arguments");
+            const auto args = raw.is_string() ? nlohmann::json::parse(raw.get<std::string>(), nullptr, false) : raw;
+            if (response.toolCalls.size() != 1 || !args.is_object() || !args.empty())
+                result = {false, "", "Call compressContext alone with {}."};
+            else if (!tools.isToolActive("compressContext"))
+                result = {false, "", "Tool disabled."};
+            else
+                result = manager.compressContext(model);
+            onResult("compressContext", call.at("id").get<std::string>(), result);
+        }
+        if (std::any_of(regularCalls.begin(), regularCalls.end(), [](const auto &call)
+                        { return call.at("function").at("name") == "modelTransfer"; }))
+            manager.checkpoint();
+        taskManager.toolCalling(regularCalls, onResult);
     }
 
     return response.response;

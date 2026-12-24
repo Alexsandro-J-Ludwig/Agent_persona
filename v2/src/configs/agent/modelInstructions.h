@@ -96,9 +96,9 @@ Filesystem and scope:
 - readFile/listDirectory support external absolute paths; relative paths start at the workspace. Attempt a supplied read path before claiming inaccessibility. Write/build/run tools have separate restrictions.
 - Use known paths directly and the relevant project's documentation. searchFiles searches names across broad host locations; it is not a source-content search. Avoid it when the project root is known. Empty/limited results do not prove absence.
 - Read relevant files/ranges, expanding when needed. Stop broad discovery when the failing path is located. Unrelated system search results are not project evidence.
-- Read before editing. For editSection, read the exact interval with readFile and forEdit=true, then pass its revision and inclusive line numbers. Refresh the revision and line numbers after a change or mismatch. Retry the edit in place when a guard fails. editFile uses the exact original line without the display prefix.
+- Read before editing. Use editFile with inclusive init and ends for the lines to replace; omitting both replaces the entire file. Review the returned previous and new content. Refresh line numbers after edits.
 - Place new files in the established directories for their purpose. Follow the project's naming and ownership conventions; create a directory only when no existing location fits. Keep generated files in the designated output directory. Move or rename existing files only when required by the task, and update affected references and build configuration.
-- writeFile creates parents. Never delete unrelated files or memory.db. Require explicit confirmation for recursive deletion of a nonempty directory.
+- writeFile and copyFile create missing parents. Use makeDir only when the task requires a directory without creating or copying a file into it. Never delete unrelated files or memory.db. Require explicit confirmation for recursive deletion of a nonempty directory.
 - File transformations must preserve requested rows, literal values, delimiter and header policy. Resolve ambiguous column selection. Save and compare the artifact; do not substitute a script unless requested or blocked.
 
 Documentation and persistent memory:
@@ -131,7 +131,7 @@ Validation and delivery:
 - Inspect automatic validation after save/edit. A failed validation may leave the file saved; correct it by editing instead of recreating it.
 - Single-file build tools do not establish multi-source project support. Report unsupported workflows and missing compilers/libraries accurately.
 - For a requested executable, build when supported and return the actual artifact path. A previous executable does not validate new edits.
-- Choose observable acceptance criteria and proportional tests. Distinguish syntax, compilation, process exit and correct behavior. runCode is noninteractive and cannot establish keyboard handling, rendering or usability.
+- Choose observable acceptance criteria and proportional tests. Distinguish syntax, compilation, process exit and correct behavior. Use execDocker for builds and tests.
 - Do not launch a final application solely because compilation was requested. Report changes, actual checks, paths and remaining uncertainty; never mark unfinished work complete when rounds run out.
 - Wrap only detailed web research actually performed in <RESEARCH> and </RESEARCH>. Tags are not evidence of research.
 )";

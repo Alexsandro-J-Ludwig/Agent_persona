@@ -1,37 +1,19 @@
 #include "internalTools.h"
 
-ToolResult InternalTools::compressor(
-    const std::string &arguments)
+ToolResult InternalTools::compressor(const std::string &arguments)
 {
-    Llama::json history;
-    std::size_t maxTokens = 0;
-    std::size_t maxBytes = 0;
+    const auto request = json::parse(arguments);
+    const auto &history = request.at("messages");
+    const auto maxTokens = request.at("maxTokens").get<std::size_t>();
+    const auto maxBytes = request.at("maxBytes").get<std::size_t>();
+    auto model = getModel(request.at("role").get<ModelRole>());
+    if (model.name != request.at("model") || model.backend != ModelBackend::LlmServer)
+        return {false, "", "Modelo ativo incompatível com a compressão."};
+    if (!history.is_array() || history.empty() || !maxTokens || !maxBytes)
+        return {false, "", "Histórico ou orçamento de compressão inválido."};
 
-    try
-    {
-        const auto request = Llama::json::parse(arguments);
-        history = request.at("messages");
-        maxTokens = request.at("maxTokens").get<std::size_t>();
-        maxBytes = request.at("maxBytes").get<std::size_t>();
-
-        if (!history.is_array() || maxTokens == 0 || maxBytes == 0)
-        {
-            return {
-                false,
-                "",
-                "A compressão exige um histórico JSON e limites de saída positivos."};
-        }
-    }
-    catch (const Llama::json::exception &e)
-    {
-        return {
-            false,
-            "",
-            e.what()};
-    }
-
+    Log::write("TOOLS", "compressor | modelo=" + model.name);
     const auto serialized = history.dump(-1, ' ', false, Llama::json::error_handler_t::replace);
-    auto model = getModel(ModelRole::Agent);
     model.num_predict = maxTokens;
     constexpr int maxAttempts = 3;
     std::string lastError;
@@ -117,7 +99,7 @@ UNCERTAINTY AND MISSING INFORMATION
         }
         catch (const std::exception &e)
         {
-            lastError = e.what();
+            return {false, "", e.what()};
         }
     }
 

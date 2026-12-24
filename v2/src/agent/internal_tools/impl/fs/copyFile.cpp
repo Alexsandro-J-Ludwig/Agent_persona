@@ -3,6 +3,10 @@
 #include "definitions.h"
 
 #include <filesystem>
+#include <cstdio>
+#include <array>
+#include <fstream>
+#include <memory>
 #include <string>
 #include <system_error>
 
@@ -129,9 +133,13 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
             }
         }
 
-        // Cria os diretórios pais do destino.
+        // Verifica o caminho antes de criar diretórios pais.
         const fs::path destinationParent =
             destination.parent_path();
+
+        const fs::path resolvedParent = fs::weakly_canonical(destinationParent);
+        if (!isInside(resolvedParent, workspace))
+            return {false, "", "Diretório de destino fora do workspace"};
 
         fs::create_directories(destinationParent);
 
@@ -151,39 +159,68 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
             return {false, "", "Já existe um arquivo ou diretório no destino: " + finalDestination.string()};
         }
 
-        if (isFile)
+        bool destinationCreated = false;
+        try
         {
-            fs::copy_file(
-                source,
-                finalDestination,
-                fs::copy_options::none);
-        }
-        else
-        {
-            // Cria a raiz do diretório importado.
-            fs::create_directory(finalDestination);
-
-            for (fs::recursive_directory_iterator it(source), end;
-                 it != end; ++it)
+            if (isFile)
             {
-                const fs::path relative =
-                    it->path().lexically_relative(source);
-
-                const fs::path target =
-                    finalDestination / relative;
-
-                if (it->is_directory())
+                std::ifstream input(source, std::ios::binary);
+                if (!input.is_open())
+                    throw std::runtime_error("Não foi possível abrir a origem");
+#ifdef _WIN32
+                std::FILE *rawFile = _wfopen(finalDestination.c_str(), L"wbx");
+#else
+                std::FILE *rawFile = std::fopen(finalDestination.c_str(), "wbx");
+#endif
+                if (!rawFile)
+                    throw std::runtime_error("Não foi possível criar o destino exclusivo");
+                destinationCreated = true;
+                std::unique_ptr<std::FILE, decltype(&std::fclose)> output(rawFile, &std::fclose);
+                std::array<char, 65536> buffer;
+                while (input.read(buffer.data(), buffer.size()) || input.gcount() > 0)
                 {
-                    fs::create_directory(target);
+                    const auto bytes = static_cast<std::size_t>(input.gcount());
+                    if (std::fwrite(buffer.data(), 1, bytes, output.get()) != bytes)
+                        throw std::runtime_error("Falha ao gravar o destino");
                 }
-                else if (it->is_regular_file())
+                if (input.bad() || !input.eof())
+                    throw std::runtime_error("Falha ao ler a origem");
+                if (std::fclose(output.release()) != 0)
+                    throw std::runtime_error("Falha ao finalizar o destino");
+            }
+            else
+            {
+                if (!fs::create_directory(finalDestination))
+                    return {false, "", "Já existe um arquivo ou diretório no destino: " + finalDestination.string()};
+                destinationCreated = true;
+
+                for (fs::recursive_directory_iterator it(source), end;
+                     it != end; ++it)
                 {
-                    fs::copy_file(
-                        it->path(),
-                        target,
-                        fs::copy_options::none);
+                    const auto status = it->symlink_status();
+                    const fs::path target = finalDestination / it->path().lexically_relative(source);
+                    if (fs::is_directory(status))
+                        fs::create_directory(target);
+                    else if (fs::is_regular_file(status))
+                        fs::copy_file(it->path(), target, fs::copy_options::none);
+                    else
+                        throw std::runtime_error("A origem mudou ou contém um tipo não suportado: " + it->path().string());
                 }
             }
+        }
+        catch (const std::exception &e)
+        {
+            std::string error = "Falha na cópia: " + std::string(e.what());
+            if (destinationCreated)
+            {
+                std::error_code cleanupError;
+                fs::remove_all(finalDestination, cleanupError);
+                if (cleanupError)
+                    error += ". Não foi possível remover a cópia parcial " + finalDestination.string() + ": " + cleanupError.message();
+                else
+                    error += ". Cópia parcial removida: " + finalDestination.string();
+            }
+            return {false, "", error};
         }
 
         return {

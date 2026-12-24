@@ -1,325 +1,232 @@
 #include "internalTools.h"
 #include "httplib.h"
 
+#include <libxml/HTMLparser.h>
+#include <libxml/uri.h>
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-page.h>
 
-#include <memory>
-#include <limits>
 #include <algorithm>
+#include <cctype>
+#include <limits>
+#include <memory>
+#include <string_view>
 
-struct ParsedUrl
+namespace
 {
-    std::string origin, path;
-};
+    using XmlString = std::unique_ptr<xmlChar, decltype(xmlFree)>;
 
-static std::string extractPDF(const std::string &body)
-{
-    if (body.empty())
+    std::string resolveUrl(const std::string &reference, const std::string &base)
     {
-        throw std::runtime_error("PDF vazio.");
+        XmlString result(xmlBuildURI(BAD_CAST reference.c_str(), BAD_CAST base.c_str()), xmlFree);
+        if (!result)
+            throw std::runtime_error("URL ou redirecionamento inválido.");
+        return reinterpret_cast<const char *>(result.get());
     }
 
-    if (body.size() >
-        static_cast<std::size_t>(
-            std::numeric_limits<int>::max()))
+    struct ParsedUrl
     {
-        throw std::runtime_error("PDF muito grande.");
+        std::string origin;
+        std::string target;
+    };
+
+    ParsedUrl splitUrl(const std::string &url)
+    {
+        if (!url.starts_with("http://") && !url.starts_with("https://"))
+            throw std::runtime_error("Somente URLs HTTP e HTTPS são permitidas.");
+        const auto hostStart = url.find("://") + 3;
+        const auto separator = url.find_first_of("/?#", hostStart);
+        const auto origin = url.substr(0, separator);
+        if (origin.size() == hostStart || origin.find('@', hostStart) != std::string::npos)
+            throw std::runtime_error("URL inválida.");
+        std::string target = separator == std::string::npos ? "/" : url.substr(separator);
+        if (target.front() == '?' || target.front() == '#')
+            target.insert(target.begin(), '/');
+        const auto fragment = target.find('#');
+        if (fragment != std::string::npos)
+            target.erase(fragment);
+        return {origin, target};
     }
 
-    std::unique_ptr<poppler::document> document(
-        poppler::document::load_from_raw_data(
-            body.data(),
-            static_cast<int>(body.size())));
-
-    if (!document)
+    void newline(std::string &output)
     {
-        throw std::runtime_error(
-            "Não foi possível interpretar o PDF.");
+        if (!output.empty() && output.back() != '\n')
+            output += '\n';
     }
 
-    if (document->is_locked())
+    bool block(std::string_view name)
     {
-        throw std::runtime_error(
-            "PDF protegido por senha.");
+        return name == "p" || name == "div" || name == "section" ||
+               name == "article" || name == "main" || name == "header" ||
+               name == "footer" || name == "nav" || name == "blockquote" ||
+               name == "pre" || name == "ul" || name == "ol" || name == "li" ||
+               name == "table" || name == "tr" || name == "h1" || name == "h2" ||
+               name == "h3" || name == "h4" || name == "h5" || name == "h6";
     }
 
-    constexpr int maxPages = 50;
-    constexpr std::size_t maxExtracted = 100000;
-
-    const int totalPages = document->pages();
-    const int pagesToRead = std::min(totalPages, maxPages);
-
-    std::string output = std::format(
-        "DOCUMENTO PDF\n"
-        "Total de páginas: {}\n\n",
-        totalPages);
-
-    bool hasText = false;
-    int pagesRead = 0;
-
-    for (int i = 0; i < pagesToRead; ++i)
+    void appendText(std::string &output, const xmlChar *text, bool preformatted)
     {
-        std::unique_ptr<poppler::page> page(
-            document->create_page(i));
-
-        if (!page)
-            continue;
-
-        const auto utf8 = page->text().to_utf8();
-
-        const std::string text(
-            utf8.begin(),
-            utf8.end());
-
-        if (text.find_first_not_of(" \t\r\n\f") !=
-            std::string::npos)
+        if (!text)
+            return;
+        for (const unsigned char *p = text; *p; ++p)
         {
-            hasText = true;
+            if (!preformatted && std::isspace(*p))
+            {
+                if (!output.empty() && output.back() != ' ' && output.back() != '\n')
+                    output += ' ';
+            }
+            else
+                output += static_cast<char>(*p);
         }
-
-        output += std::format(
-            "\n========== PÁGINA {} ==========\n{}\n",
-            i + 1,
-            text);
-
-        ++pagesRead;
-
-        if (output.size() >= maxExtracted)
-            break;
     }
 
-    if (!hasText)
+    void extractNodes(xmlNode *node, std::string &output, const std::string &base, bool preformatted = false)
     {
-        throw std::runtime_error(
-            "Nenhum texto extraível encontrado. "
-            "O PDF pode necessitar de OCR.");
+        for (auto *current = node; current; current = current->next)
+        {
+            if (current->type == XML_TEXT_NODE || current->type == XML_CDATA_SECTION_NODE)
+            {
+                appendText(output, current->content, preformatted);
+                continue;
+            }
+            if (current->type != XML_ELEMENT_NODE)
+                continue;
+            const std::string_view name(reinterpret_cast<const char *>(current->name));
+            if (name == "script" || name == "style" || name == "head" ||
+                name == "template" || name == "svg")
+                continue;
+            if (block(name) || name == "br")
+                newline(output);
+            if (name == "li")
+                output += "- ";
+            if ((name == "td" || name == "th") && !output.empty() && output.back() != '\n')
+                output += " | ";
+            const auto start = output.size();
+            extractNodes(current->children, output, base, preformatted || name == "pre");
+            if (name == "a" && output.size() > start)
+            {
+                XmlString href(xmlGetProp(current, BAD_CAST "href"), xmlFree);
+                if (href)
+                {
+                    const std::string link(reinterpret_cast<const char *>(href.get()));
+                    try
+                    {
+                        const auto resolved = resolveUrl(link, base);
+                        if (resolved.starts_with("http://") || resolved.starts_with("https://"))
+                            output += " (" + resolved + ")";
+                    }
+                    catch (const std::exception &)
+                    {
+                        // Preserve the link text even if its target is invalid.
+                    }
+                }
+            }
+            if (block(name))
+                newline(output);
+        }
     }
 
-    if (pagesRead < totalPages)
+    std::string extractHtml(const std::string &body, const std::string &url, const std::string &contentType)
     {
-        output += "\n[Extração parcial do documento]\n";
+        if (body.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+            throw std::runtime_error("Página excede o tamanho suportado pelo parser HTML.");
+        std::string encoding;
+        const auto charset = contentType.find("charset=");
+        if (charset != std::string::npos)
+        {
+            encoding = contentType.substr(charset + 8);
+            encoding = encoding.substr(0, encoding.find_first_of("; \t\r\n"));
+            if (encoding.size() >= 2 && (encoding.front() == '"' || encoding.front() == '\'') &&
+                encoding.back() == encoding.front())
+                encoding = encoding.substr(1, encoding.size() - 2);
+        }
+        std::unique_ptr<htmlDoc, decltype(&xmlFreeDoc)> doc(
+            htmlReadMemory(body.data(), static_cast<int>(body.size()), url.c_str(),
+                           encoding.empty() ? nullptr : encoding.c_str(),
+                           HTML_PARSE_RECOVER | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING | HTML_PARSE_NONET),
+            &xmlFreeDoc);
+        if (!doc)
+            throw std::runtime_error("Não foi possível interpretar a página HTML.");
+        std::string output;
+        extractNodes(xmlDocGetRootElement(doc.get()), output, url);
+        if (output.find_first_not_of(" \t\r\n") == std::string::npos)
+            throw std::runtime_error("Nenhum texto extraível. A página pode depender de JavaScript; considere inspectUI.");
+        return output;
     }
 
-    return output;
+    std::string extractPdf(const std::string &body, int startPage, int endPage)
+    {
+        if (body.empty() || body.size() > 25 * 1024 * 1024)
+            throw std::runtime_error("PDF vazio ou maior que 25 MiB.");
+        std::unique_ptr<poppler::document> document(
+            poppler::document::load_from_raw_data(body.data(), static_cast<int>(body.size())));
+        if (!document || document->is_locked())
+            throw std::runtime_error("PDF inválido ou protegido por senha.");
+        const int total = document->pages();
+        if (startPage > total)
+            throw std::runtime_error("Página inicial excede o total de páginas.");
+        const int last = endPage == 0 ? total : std::min(endPage, total);
+        std::string output = std::format("DOCUMENTO PDF\nTotal de páginas: {}\n", total);
+        bool hasText = false;
+        for (int page = startPage; page <= last; ++page)
+        {
+            auto current = std::unique_ptr<poppler::page>(document->create_page(page - 1));
+            if (!current)
+                throw std::runtime_error(std::format("Não foi possível ler a página {}.", page));
+            const auto bytes = current->text().to_utf8();
+            const std::string text(bytes.begin(), bytes.end());
+            hasText = hasText || text.find_first_not_of(" \t\r\n\f") != std::string::npos;
+            output += std::format("\n========== PÁGINA {} ==========\n{}\n", page, text);
+        }
+        if (!hasText)
+            throw std::runtime_error("Nenhum texto extraível no intervalo; o documento pode necessitar de OCR.");
+        return output;
+    }
 }
 
-static ParsedUrl splitUrl(const std::string &url)
-{
-    const auto schemeEnd = url.find("://");
-    const auto hostStart = schemeEnd == std::string::npos ? 0 : schemeEnd + 3;
-    const auto pathStart = url.find('/', hostStart);
-    if (pathStart == std::string::npos)
-        return {url, "/"};
-    return {url.substr(0, pathStart), url.substr(pathStart)};
-}
-
-inline std::string cleanHTML(std::string html)
-{
-    // 1. Remover comentários HTMLclear
-
-    std::smatch m;
-    if (std::regex_search(html, m,
-                          std::regex(R"(<(main|article)\b[^>]*>([\s\S]*?)</\1\s*>)", std::regex::icase)))
-        html = m[2].str();
-
-    html = std::regex_replace(
-        html, std::regex(R"(<!--[\s\S]*?-->)"), " ");
-
-    // 2. Remover scripts e seus conteúdos
-    html = std::regex_replace(
-        html, std::regex(R"(<script\b[^>]*>[\s\S]*?</script\s*>)", std::regex::icase), " ");
-
-    // 3. Remover estilos CSS e seus conteúdos
-    html = std::regex_replace(
-        html, std::regex(R"(<style\b[^>]*>[\s\S]*?</style\s*>)", std::regex::icase), " ");
-
-    // 4. Remover SVGs inteiros
-    html = std::regex_replace(
-        html, std::regex(R"(<svg\b[^>]*>[\s\S]*?</svg\s*>)", std::regex::icase), " ");
-
-    // 5. Remover conteúdo que não costuma ser texto principal
-    html = std::regex_replace(
-        html, std::regex(R"(<(noscript|template|iframe|object|embed|canvas)\b[^>]*>[\s\S]*?</\1\s*>)", std::regex::icase), " ");
-
-    // 6. Remover formulários, campos e controles
-    html = std::regex_replace(
-        html, std::regex(R"(<(form|select|option|textarea|button|label|input)\b[^>]*>[\s\S]*?</\1\s*>)", std::regex::icase), " ");
-
-    // Remover campos e controles autocontidos
-    html = std::regex_replace(
-        html, std::regex(R"(<(input|img|source|track|area|base|link|meta|param|wbr)\b[^>]*\/?>)", std::regex::icase), " ");
-
-    // 7. Remover imagens e elementos de mídia
-    html = std::regex_replace(
-        html, std::regex(R"(<(picture|video|audio)\b[^>]*>[\s\S]*?</\1\s*>)", std::regex::icase), " ");
-
-    // 8. Remover cabeçalho e rodapé global da página
-    html = std::regex_replace(
-        html, std::regex(R"(<(head|nav|footer)\b[^>]*>[\s\S]*?</\1\s*>)", std::regex::icase), " ");
-
-    // 9. Remover títulos HTML h1-h6 e title
-    html = std::regex_replace(
-        html, std::regex(R"(<(h[1-6]|title)\b[^>]*>[\s\S]*?</\1\s*>)", std::regex::icase), " ");
-
-    // 10. Remover tags HTML restantes
-    html = std::regex_replace(
-        html, std::regex(R"(<[^>]*>)"), " ");
-
-    // 11. Normalizar espaços em branco
-    html = std::regex_replace(
-        html, std::regex(R"(\s+)"), " ");
-
-    return html;
-}
-
-ToolResult InternalTools::getHTML(
-    const std::string &arguments)
+ToolResult InternalTools::getHTML(const std::string &arguments)
 {
     try
     {
-        constexpr std::size_t maxHTML = 500000;
-        constexpr std::size_t maxPDF = 25 * 1024 * 1024;
-        constexpr std::size_t maxOut = 12000;
-
         const auto args = json::parse(arguments);
+        std::string url = args.at("url").get<std::string>();
+        const int startPage = args.value("startPage", 1);
+        const int endPage = args.value("endPage", 0);
+        if (startPage < 1 || endPage < 0 || (endPage && endPage < startPage))
+            return {false, "", "Intervalo de páginas inválido."};
 
-        const std::string url =
-            args.at("url").get<std::string>();
-
-        if (!url.starts_with("http://") &&
-            !url.starts_with("https://"))
+        for (int redirects = 0; redirects <= 10; ++redirects)
         {
-            return {
-                false,
-                "",
-                "Somente URLs HTTP e HTTPS são permitidas."};
-        }
-
-        const auto [origin, path] = splitUrl(url);
-
-        httplib::Client cli(origin);
-
-        cli.set_connection_timeout(5);
-        cli.set_read_timeout(30);
-        cli.set_follow_location(true);
-
-        cli.set_default_headers({{"User-Agent", "Mozilla/5.0"},
-                                 {"Accept", "text/html,application/pdf,*/*"}});
-
-        // ================= DOWNLOAD =================
-
-        std::string body;
-        bool downloadLimitExceeded = false;
-
-        auto res = cli.Get(
-            path,
-            [&](const char *data, std::size_t length)
+            const auto [origin, target] = splitUrl(url);
+            httplib::Client client(origin);
+            client.set_connection_timeout(5);
+            client.set_read_timeout(30);
+            client.set_default_headers({{"User-Agent", "Mozilla/5.0"},
+                                        {"Accept", "text/html,application/pdf,*/*"}});
+            auto response = client.Get(target);
+            if (!response)
+                return {false, "", "Falha na conexão: " + httplib::to_string(response.error())};
+            if (response->status == 301 || response->status == 302 || response->status == 303 ||
+                response->status == 307 || response->status == 308)
             {
-                if (length > maxPDF - body.size())
-                {
-                    downloadLimitExceeded = true;
-                    return false;
-                }
-
-                body.append(data, length);
-                return true;
-            });
-
-        if (downloadLimitExceeded)
-        {
-            return {
-                false,
-                "",
-                "O documento excede o limite de 25 MB."};
-        }
-
-        if (!res)
-        {
-            return {
-                false,
-                "",
-                "Falha na conexão: " +
-                    httplib::to_string(res.error())};
-        }
-
-        if (res->status != 200)
-        {
-            return {
-                false,
-                "",
-                "HTTP " + std::to_string(res->status)};
-        }
-
-        // ================= IDENTIFICAÇÃO =================
-
-        std::string contentType =
-            res->get_header_value("Content-Type");
-
-        std::transform(
-            contentType.begin(),
-            contentType.end(),
-            contentType.begin(),
-            [](unsigned char c)
-            {
-                return static_cast<char>(std::tolower(c));
-            });
-
-        const bool isPDF =
-            contentType.find("application/pdf") !=
-                std::string::npos ||
-            body.starts_with("%PDF-");
-
-        std::string content;
-        bool truncated = false;
-
-        // ================= EXTRAÇÃO =================
-
-        if (isPDF)
-        {
-            content = extractPDF(body);
-        }
-        else
-        {
-            if (body.size() > maxHTML)
-            {
-                body.resize(maxHTML);
-                truncated = true;
+                const auto location = response->get_header_value("Location");
+                if (location.empty() || redirects == 10)
+                    return {false, "", "Redirecionamento inválido ou limite excedido."};
+                url = resolveUrl(location, url);
+                continue;
             }
-
-            content = cleanHTML(std::move(body));
+            if (response->status != 200)
+                return {false, "", "HTTP " + std::to_string(response->status)};
+            auto contentType = response->get_header_value("Content-Type");
+            std::transform(contentType.begin(), contentType.end(), contentType.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            const bool isPdf = contentType.find("application/pdf") != std::string::npos ||
+                               response->body.starts_with("%PDF-");
+            const auto content = isPdf ? extractPdf(response->body, startPage, endPage)
+                                       : extractHtml(response->body, url, contentType);
+            return {true, std::format("URL: {}\nFORMATO: {}\n\n{}", url, isPdf ? "PDF" : "HTML", content), ""};
         }
-
-        // ================= LIMITE DE SAÍDA =================
-
-        if (content.size() > maxOut)
-        {
-            std::size_t n = maxOut;
-
-            while (
-                n > 0 &&
-                (static_cast<unsigned char>(content[n]) & 0xC0) == 0x80)
-            {
-                --n;
-            }
-
-            content.resize(n);
-            truncated = true;
-        }
-
-        // ================= RESULTADO =================
-
-        return {
-            true,
-            std::format(
-                "URL: {}\n"
-                "FORMATO: {}\n\n"
-                "{}{}",
-                url,
-                isPDF ? "PDF" : "HTML",
-                content,
-                truncated ? "\n[truncado]" : ""),
-            ""};
+        return {false, "", "Limite de redirecionamentos excedido."};
     }
     catch (const std::exception &e)
     {

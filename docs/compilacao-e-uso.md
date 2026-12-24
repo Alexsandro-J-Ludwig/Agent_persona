@@ -2,7 +2,7 @@
 
 ## Pré-requisitos
 
-A versão atual em `v2/` usa C++20 e CMake 3.25 ou posterior. A configuração procura OpenSSL, PortAudio, libsndfile, SQLite3, Boost Filesystem/System e pkg-config. O CMake baixa FTXUI, fmt e MD4C pelo `FetchContent` quando ainda não estão disponíveis no diretório de build; a primeira configuração precisa de acesso às fontes dessas dependências.
+A versão atual em `v2/` usa C++20 e CMake 3.25 ou posterior. A configuração procura OpenSSL, libxml2, PortAudio, libsndfile, SQLite3, Boost Filesystem/System e pkg-config. O CMake baixa FTXUI, fmt e MD4C pelo `FetchContent` quando ainda não estão disponíveis no diretório de build; a primeira configuração precisa de acesso às fontes dessas dependências.
 
 No Windows, a configuração existente do projeto usa MSYS2 UCRT64, com compilador C++, Ninja e as bibliotecas no mesmo ambiente. Instale as dependências correspondentes nesse ambiente e coloque as ferramentas no `PATH`; não misture bibliotecas de toolchains diferentes. No Linux, instale os pacotes de desenvolvimento equivalentes. Para a execução de código no sandbox Linux, o CMake procura `bwrap` (Bubblewrap).
 

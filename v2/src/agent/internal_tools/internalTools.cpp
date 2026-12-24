@@ -2,8 +2,6 @@
 #include "src/logging/logger.h"
 #include "tool_schemas.h"
 
-#include "src/agent/internal_tools/impl/sandbox/sandbox.h"
-
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -152,35 +150,6 @@ std::future<ToolResult> InternalTools::execute(
                     return {false, "", "Ferramenta interrompida antes de executar."};
 
                 ToolResult result = (this->*handler)(args);
-
-                // A validação posterior informa se o conteúdo salvo pôde ser verificado.
-                if (result.success && (toolName == "writeFile" || toolName == "editFile" || toolName == "editSection"))
-                {
-                    const auto data = json::parse(args);
-                    std::string path;
-                    if (toolName == "writeFile")
-                    {
-                        auto extension = data.at("extension").get<std::string>();
-                        if (!extension.empty() && extension.front() == '.')
-                            extension.erase(0, 1);
-                        std::transform(extension.begin(), extension.end(), extension.begin(),
-                                       [](unsigned char c)
-                                       { return static_cast<char>(std::tolower(c)); });
-                        path = data.at("fileName").get<std::string>() + "." + extension;
-                    }
-                    else
-                        path = data.at("filePath").get<std::string>();
-
-                    const auto validation = validateCodeFile(path);
-                    if (!validation.success)
-                    {
-                        result.output += "\n\nAviso de validação\nO arquivo foi salvo. A validação automática não foi concluída com sucesso.";
-                        if (!validation.error.empty())
-                            result.output += "\n" + validation.error;
-                    }
-                    if (!validation.output.empty())
-                        result.output += "\n\n" + validation.output;
-                }
 
                 if (!result.success && isArgumentError(result.error))
                 {

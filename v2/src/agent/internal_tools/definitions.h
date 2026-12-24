@@ -77,6 +77,8 @@ namespace Definitions
         ".css",
         ".ts",
         ".js",
+        ".mjs",
+        ".cjs",
         ".jsx",
         ".tsx",
         ".vue",

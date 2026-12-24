@@ -6,7 +6,9 @@ ToolResult InternalTools::verifyResponse(const std::string &arguments)
 {
     try
     {
-        const auto args = json::parse(arguments);
+        auto args = json::parse(arguments);
+        auto verifierModel = getModel(args.value("role", ModelRole::Agent));
+        args.erase("role");
         const auto response =
             args.at("response").get<std::string>();
         const auto executed =
@@ -79,7 +81,6 @@ INPUT JSON:
 
         constexpr int maxAttempts = 3;
         std::string lastError;
-        auto verifierModel = getModel(ModelRole::Agent);
         verifierModel.num_predict = 512; // O cliente envia este limite como max_tokens ao llama.
         for (int attempt = 0; attempt < maxAttempts; ++attempt)
         {
@@ -90,8 +91,14 @@ INPUT JSON:
                     Llama::content(generated));
                 return {true, decision.dump(), ""};
             }
+            catch (const Llama::Cancelled &)
+            {
+                throw;
+            }
             catch (const std::exception &e)
             {
+                if (std::string_view(e.what()).find("HTTP 500") != std::string_view::npos)
+                    throw;
                 lastError = e.what();
             }
         }
@@ -102,6 +109,10 @@ INPUT JSON:
                 "Response verification failed after {} attempts: {}",
                 maxAttempts,
                 lastError)};
+    }
+    catch (const Llama::Cancelled &)
+    {
+        throw;
     }
     catch (const std::exception &e)
     {

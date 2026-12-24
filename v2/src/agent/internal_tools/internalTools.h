@@ -56,6 +56,7 @@ class InternalTools
 {
 public:
     json getSchema() const;
+    bool isToolActive(std::string_view tool) const;
 
     std::future<ToolResult> execute(
         ToolCaller caller,
@@ -79,8 +80,6 @@ private:
     std::filesystem::path currentDirectory;
     std::filesystem::path rootDirectory;
 
-    bool isToolActive(std::string_view tool) const;
-
     std::string
     parametersOf(const std::string &toolName) const;
 
@@ -100,18 +99,14 @@ private:
     ToolResult writeFile(const std::string &arguments);
     ToolResult listToolGroup(const std::string &arguments);
     ToolResult checkSyntax(const std::string &arguments);
-    ToolResult buildCode(const std::string &arguments);
-    ToolResult validateCodeFile(const std::string &path);
-    ToolResult runCode(const std::string &arguments);
     ToolResult generate_title(const std::string &arguments);
-    ToolResult editFile(const std::string &arguments);
     ToolResult deleteFile(const std::string &arguments);
     ToolResult copyFile(const std::string &arguments);
     ToolResult rememberFact(const std::string &arguments);
     ToolResult forgetFact(const std::string &arguments);
     ToolResult searchFacts(const std::string &arguments);
     ToolResult listFacts(const std::string &arguments);
-    ToolResult editSection(const std::string &arguments);
+    ToolResult editFile(const std::string &arguments);
     ToolResult modelTransfer(const std::string &arguments);
     ToolResult verifyResponse(const std::string &arguments);
     ToolResult agora(const std::string &arguments);
@@ -121,7 +116,7 @@ private:
     ToolResult execDocker(const std::string &arguments);
     ToolResult closeDocker(const std::string &arguments);
 
-    inline static const std::array<ToolInfo, 33> TOOLS =
+    inline static const std::array<ToolInfo, 30> TOOLS =
         {{{"decide_think", ToolCaller::System, &InternalTools::decideThink},
           {"audioPlayer", ToolCaller::System, &InternalTools::audioPlayer},
           {"stopAudio", ToolCaller::System, &InternalTools::stopAudio},
@@ -143,16 +138,13 @@ private:
           {"writeFile", ToolCaller::Model, &InternalTools::writeFile},
           {"listToolGroup", ToolCaller::Model, &InternalTools::listToolGroup},
           {"checkSyntax", ToolCaller::Model, &InternalTools::checkSyntax},
-          {"buildCode", ToolCaller::Model, &InternalTools::buildCode},
-          {"runCode", ToolCaller::Model, &InternalTools::runCode},
-          {"editFile", ToolCaller::Model, &InternalTools::editFile},
           {"copyFile", ToolCaller::Model, &InternalTools::copyFile},
           {"deleteFile", ToolCaller::Model, &InternalTools::deleteFile},
           {"rememberFact", ToolCaller::Model, &InternalTools::rememberFact},
           {"forgetFact", ToolCaller::Model, &InternalTools::forgetFact},
           {"searchFacts", ToolCaller::Model, &InternalTools::searchFacts},
           {"listFacts", ToolCaller::Model, &InternalTools::listFacts},
-          {"editSection", ToolCaller::Model, &InternalTools::editSection},
+          {"editFile", ToolCaller::Model, &InternalTools::editFile},
           {"modelTransfer", ToolCaller::Model, &InternalTools::modelTransfer},
           {"agora", ToolCaller::Model, &InternalTools::agora}}};
 };

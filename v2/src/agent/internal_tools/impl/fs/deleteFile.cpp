@@ -66,6 +66,10 @@ ToolResult InternalTools::deleteFile(const std::string &arguments)
         if (canonicalTarget == workspace)
             return {false, "", "Não é permitido excluir o workspace"};
 
+        const fs::path memoryPath = workspace / "memory.db";
+        if (fs::exists(memoryPath) && fs::equivalent(canonicalTarget, memoryPath))
+            return {false, "", "Não é permitido excluir o banco de memória do agente"};
+
         // Verifica links simbólicos dentro de diretórios.
         if (fs::is_directory(canonicalTarget))
         {

@@ -31,17 +31,29 @@ public:
                     const std::string &think = "",
                     const std::string &tool_call_id = "");
 
-    void compressIfNeeded(ModelRole role);
-    void forceCompression(std::size_t serverContext, bool summarize = true);
+    void prepareContext(const Model &model, const Llama::json &schemas);
+    void recoverOverflow(const Model &model, std::size_t serverContext);
+    void recordUsage(const ChatResult &result);
+    ToolResult compressContext(const Model &model, bool automatic = false);
+    void checkpoint() const;
 
     const std::vector<Llama::json> &getHistory() const;
 
 private:
     InternalTools &tools;
 
-    enum class Compression { Normal, ForcedSummary, ForcedCut };
-    void compressor(std::size_t end, std::size_t limit, Compression mode = Compression::Normal);
-    std::size_t estimateChars() const;
+    std::size_t contextBytes() const;
+    std::size_t usedTokens() const;
+    void pruneTools();
+    std::string activeModel;
+    std::size_t capacity = 0;
+    std::size_t configuredCapacity = 0;
+    std::size_t schemaBytes = 0;
+    std::size_t measuredBytes = 0;
+    std::size_t measuredTokens = 0;
+    std::size_t seenMessages = 0;
+    int warningLevel = 0;
+    std::string warning;
 
     std::vector<Llama::json> history;
     std::size_t currentRequestStart = 1;

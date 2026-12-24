@@ -22,6 +22,8 @@ struct ChatResult
     std::string response;
     nlohmann::json toolCalls = nlohmann::json::array();
     std::string think;
+    std::size_t promptTokens = 0;
+    std::size_t completionTokens = 0;
 };
 
 class Llama
@@ -78,7 +80,7 @@ public:
         const json &tools = json::array());
 
 private:
-    httplib::Result post(httplib::Client &transport, std::string body,
+    httplib::Result post(httplib::Client &transport, const Model &model, std::string body,
                          httplib::ContentReceiver receiver = {});
     std::stop_token stopToken;
     std::unique_ptr<httplib::Client> client;

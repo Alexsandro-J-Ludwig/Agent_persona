@@ -1,4 +1,5 @@
 #include "internalTools.h"
+#include "definitions.h"
 
 namespace
 {
@@ -68,6 +69,93 @@ ToolResult InternalTools::searchFiles(const std::string &arguments)
             false,
             "",
             "Não é um termo valido"};
+
+    try
+    {
+        const auto args = json::parse(arguments);
+        if (args.contains("path"))
+        {
+            const auto pathText = args.at("path").get<std::string>();
+            if (pathText.empty())
+                return {false, "", "O caminho de pesquisa não pode estar vazio."};
+            const auto requested = fs::u8path(pathText);
+            const auto root = fs::absolute(requested.is_absolute() ? requested : Definitions::ensure_workspace() / requested);
+            std::error_code ec;
+            if (!fs::is_directory(root, ec) || ec)
+                return {false, "", "Diretório de pesquisa inacessível ou inexistente."};
+
+            const auto needle = fs::u8path(term).wstring();
+            const auto deadline = std::chrono::steady_clock::now() + TIME_BUDGET;
+            std::vector<fs::path> pending{root};
+            std::string output;
+            std::size_t count = 0;
+            bool truncated = false;
+            bool incomplete = false;
+            while (!pending.empty() && !truncated)
+            {
+                if (std::chrono::steady_clock::now() >= deadline)
+                {
+                    truncated = true;
+                    break;
+                }
+                const auto directory = pending.back();
+                pending.pop_back();
+                fs::directory_iterator it(directory, ec), end;
+                if (ec)
+                {
+                    incomplete = true;
+                    ec.clear();
+                    continue;
+                }
+                while (it != end)
+                {
+                    if (std::chrono::steady_clock::now() >= deadline)
+                    {
+                        truncated = true;
+                        break;
+                    }
+                    const auto entry = *it;
+                    const auto filename = entry.path().filename();
+                    const auto utf8 = filename.u8string();
+                    const std::string name(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+                    if (containsInsensitive(filename.wstring(), needle))
+                    {
+                        if (count == MAX_RESULTS)
+                        {
+                            truncated = true;
+                            break;
+                        }
+                        const auto value = entry.path().generic_u8string();
+                        output.append(reinterpret_cast<const char *>(value.data()), value.size());
+                        output += '\n';
+                        ++count;
+                    }
+                    const auto status = entry.symlink_status(ec);
+                    if (ec)
+                    {
+                        incomplete = true;
+                        ec.clear();
+                    }
+                    else if (fs::is_directory(status) && !IGNORED_DIRS.count(name))
+                        pending.push_back(entry.path());
+                    it.increment(ec);
+                    if (ec)
+                    {
+                        incomplete = true;
+                        ec.clear();
+                        break;
+                    }
+                }
+            }
+            return {true, "results=" + std::to_string(count) +
+                              " truncated=" + (truncated ? "true" : "false") +
+                              " incomplete=" + (incomplete ? "true" : "false") + "\n" + output, ""};
+        }
+    }
+    catch (const std::exception &e)
+    {
+        return {false, "", std::string("Argumentos ou caminho inválidos: ") + e.what()};
+    }
 
 #ifdef _WIN32
     const std::wstring needle =

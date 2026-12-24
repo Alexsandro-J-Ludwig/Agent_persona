@@ -66,6 +66,12 @@ ToolResult InternalTools::writeFile(const std::string &arguments)
         if (!Definitions::allowedExt.contains("." + extension))
             return {false, "", "Tipo de arquivo não permitido"};
 
+        std::string existingExtension = fs::path(fileName).extension().string();
+        std::transform(existingExtension.begin(), existingExtension.end(), existingExtension.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (existingExtension == "." + extension)
+            return {false, "", "fileName já contém a extensão informada; remova a extensão de fileName"};
+
         // 3. Valida o caminho relativo.
         const fs::path relativePath(fileName + "." + extension);
 
@@ -122,6 +128,11 @@ ToolResult InternalTools::writeFile(const std::string &arguments)
             fs::canonical(Definitions::ensure_workspace());
 
         const fs::path unresolved = workspace / relativePath;
+
+        const fs::path resolvedParent = fs::weakly_canonical(unresolved.parent_path());
+        const auto resolvedRel = resolvedParent.lexically_relative(workspace);
+        if (resolvedRel.empty() || resolvedRel.is_absolute() || *resolvedRel.begin() == "..")
+            return {false, "", "Diretório fora do workspace"};
 
         fs::create_directories(unresolved.parent_path());
 
@@ -202,8 +213,8 @@ ToolResult InternalTools::writeFile(const std::string &arguments)
         {
             std::error_code ec;
             fs::remove(target, ec);
-
-            return {false, "", "Falha durante a gravação do arquivo"};
+            return {false, "", ec ? "Falha durante a gravação. Não foi possível remover o arquivo parcial " + target.string() + ": " + ec.message()
+                                  : "Falha durante a gravação do arquivo; arquivo parcial removido"};
         }
 
 #else
@@ -263,8 +274,8 @@ ToolResult InternalTools::writeFile(const std::string &arguments)
         {
             std::error_code ec;
             fs::remove(target, ec);
-
-            return {false, "", "Falha durante a gravação do arquivo"};
+            return {false, "", ec ? "Falha durante a gravação. Não foi possível remover o arquivo parcial " + target.string() + ": " + ec.message()
+                                  : "Falha durante a gravação do arquivo; arquivo parcial removido"};
         }
 
 #endif

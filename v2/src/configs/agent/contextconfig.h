@@ -8,15 +8,19 @@
 
 namespace Config
 {
-    // A biblioteca de modelos é consultada em tempo de execução.
+    inline constexpr int pruneAt = 40;
+    inline constexpr int warnAt = 70;
+    inline constexpr int requireAt = 80;
+    inline constexpr int urgentAt = 90;
+    inline constexpr int automaticAt = 95;
+
     inline std::size_t agentContextTokens() { return getModel(ModelRole::Agent).num_ctx; }
     inline std::size_t coderContextTokens() { return getModel(ModelRole::Coder).num_ctx; }
     inline std::size_t thinkContextTokens() { return getModel(ModelRole::Think).num_ctx; }
 
     inline std::size_t compressionThreshold(std::size_t contextTokens)
     {
-        // Calcula 70% em inteiros, preservando o resto e evitando overflow.
-        return (contextTokens / 10) * 7 + (contextTokens % 10) * 7 / 10;
+        return (contextTokens / 100) * warnAt + (contextTokens % 100) * warnAt / 100;
     }
 
     inline std::size_t agentCompressionTokens() { return compressionThreshold(agentContextTokens()); }
@@ -33,6 +37,16 @@ namespace Config
         default: throw std::invalid_argument("O modelo selecionado não possui contexto de chat.");
         }
     }
-}
 
+    inline int compressionShare(int usage)
+    {
+        if (usage >= automaticAt)
+            return 65;
+        if (usage >= urgentAt)
+            return 60;
+        if (usage >= requireAt)
+            return 50;
+        return 40;
+    }
+}
 #endif // CONTEXTCONFIG_H

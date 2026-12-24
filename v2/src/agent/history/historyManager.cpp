@@ -2,7 +2,8 @@
 #include "src/configs/agent/contextconfig.h"
 
 #include <algorithm>
-#include <iterator>
+#include <atomic>
+#include <fstream>
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
@@ -61,6 +62,7 @@ void HistoryManager::createHistory(
     const std::string systemPrompt = properties.getSystemPrompt(role, thinking) + runtimeContext();
 
     history.clear();
+    activeModel.clear();
     currentRequestStart = 1;
 
     history.push_back({{"role", "system"},
@@ -105,12 +107,59 @@ void HistoryManager::audioIsActive(bool audio)
     }
 }
 
-std::size_t HistoryManager::estimateChars() const
+std::size_t HistoryManager::contextBytes() const
 {
-    std::size_t total = 0;
+    std::size_t total = schemaBytes;
     for (const auto &msg : history)
-        total += messageBytes(msg);
+        total += messageBytes(msg) + 16;
     return total;
+}
+
+std::size_t HistoryManager::usedTokens() const
+{
+    const auto bytes = contextBytes();
+    if (!measuredTokens || !measuredBytes)
+        return bytes * 2 / 7;
+    // Aplica a densidade observada pelo servidor ao histórico que ainda está presente.
+    const auto retained = std::min(bytes, measuredBytes);
+    return measuredTokens * retained / measuredBytes + (bytes - retained) * 2 / 7;
+}
+
+void HistoryManager::recordUsage(const ChatResult &result)
+{
+    measuredBytes = contextBytes();
+    measuredTokens = result.promptTokens;
+    seenMessages = history.size();
+    Log::write("HISTORY", std::format("modelo={} prompt_tokens={} completion_tokens={} n_ctx={}",
+                                     activeModel, measuredTokens, result.completionTokens, capacity));
+}
+
+void HistoryManager::checkpoint() const
+{
+    static std::atomic<unsigned> sequence{0};
+    const auto directory = fs::absolute(Definitions::get_workspace_path()).parent_path() / "context-checkpoints";
+    fs::create_directories(directory);
+    const auto name = std::format("{}-{}", std::chrono::system_clock::now().time_since_epoch().count(),
+                                  sequence.fetch_add(1));
+    const auto target = directory / (name + ".json");
+    const auto temporary = directory / (name + ".tmp");
+    std::ofstream file(temporary, std::ios::binary);
+    file.exceptions(std::ios::failbit | std::ios::badbit);
+    // Uma chamada pendente ainda não tem respostas para restaurar.
+    auto end = history.end();
+    if (!history.empty() && history.back().contains("tool_calls"))
+        --end;
+    file << '[';
+    for (auto it = history.begin(); it != end; ++it)
+    {
+        if (it != history.begin())
+            file << ',';
+        file << it->dump(-1, ' ', false, Llama::json::error_handler_t::replace);
+    }
+    file << ']';
+    file.close();
+    fs::rename(temporary, target);
+    Log::write("HISTORY", "checkpoint=" + target.string());
 }
 
 void HistoryManager::addUserMessage(const Request &request)
@@ -127,6 +176,7 @@ void HistoryManager::restoreHistory(std::vector<Llama::json> messages)
         messages.insert(messages.begin(), Llama::json{{"role", "system"}, {"content", ""}});
 
     history.swap(messages);
+    activeModel.clear();
     currentRequestStart = 1;
 }
 
@@ -172,181 +222,189 @@ void HistoryManager::beginRequest()
     currentRequestStart = history.size();
 }
 
-void HistoryManager::compressIfNeeded(ModelRole role)
+void HistoryManager::pruneTools()
 {
-    const std::size_t estTokens = static_cast<std::size_t>(estimateChars() / 3.5);
-    const std::size_t limit = Config::compressionTokens(role);
-
-    if (limit == 0)
-        throw std::runtime_error("O contexto do modelo de chat não está configurado.");
-    if (estTokens < limit)
-        return;
-
-    try
+    bool saved = false;
+    std::size_t count = 0;
+    const auto before = usedTokens();
+    for (std::size_t i = 1; i < seenMessages; ++i)
     {
-        compressor(currentRequestStart, limit);
-    }
-    catch (const Llama::Cancelled &)
-    {
-        throw;
-    }
-    catch (const std::exception &error)
-    {
-        std::cerr << "[History] Compressão normal indisponível: " << error.what() << '\n';
-        forceCompression(getModel(role).num_ctx, false);
-    }
-}
-
-void HistoryManager::forceCompression(std::size_t serverContext, bool summarize)
-{
-    if (history.size() < 2)
-        throw std::runtime_error("Não há histórico para reduzir após o estouro de contexto.");
-
-    compressor(currentRequestStart, std::max<std::size_t>(1, serverContext / 2),
-               summarize ? Compression::ForcedSummary : Compression::ForcedCut);
-}
-
-// ===========================================================
-// Comprensao de contexto
-// ===========================================================
-void HistoryManager::compressor(std::size_t end, std::size_t limit, Compression mode)
-{
-    const bool force = mode != Compression::Normal;
-    constexpr std::string_view recapPrefix = "Conversation recap (historical context):\n";
-    constexpr std::size_t desiredSummaryTokens = 2048;
-    constexpr std::size_t desiredSummaryBytes = desiredSummaryTokens * 7 / 2;
-    const std::size_t maxContextBytes = (limit * 7 - 1) / 2;
-    if (force)
-    {
-        const auto lastUser = std::find_if(history.rbegin(), history.rend(), [](const auto &message)
-                                          { return message.at("role") == "user"; });
-        if (lastUser != history.rend())
-            end = std::min(end, static_cast<std::size_t>(lastUser.base() - history.begin() - 1));
-    }
-    const auto activeStart = end;
-    std::size_t retainedBytes = messageBytes(history.front()) + recapPrefix.size();
-    for (std::size_t i = activeStart; i < history.size(); ++i)
-        retainedBytes += messageBytes(history[i]);
-
-    // O orquestrador chama a compressão entre rodadas, após receber todas as
-    // respostas das ferramentas. Inclui uma chamada e seus resultados juntos.
-    const auto isUserRequest = [this, activeStart](std::size_t i)
-    {
-        return i >= activeStart && history[i].at("role") == "user";
-    };
-    while ((force || retainedBytes + desiredSummaryBytes > maxContextBytes) && end < history.size())
-    {
-        do
-        {
-            if (!isUserRequest(end))
-                retainedBytes -= messageBytes(history[end]);
-            ++end;
-        } while (end < history.size() && history[end].at("role") == "tool");
-    }
-    if (!force && retainedBytes >= maxContextBytes)
-        throw std::runtime_error(std::format(
-            "O prompt de sistema e os pedidos desta tarefa ocupam cerca de {} tokens. "
-            "O limite de compressão é {} tokens, mesmo após resumir as ferramentas. "
-            "Divida a entrada ou use um modelo com mais contexto.",
-            (retainedBytes - recapPrefix.size()) * 2 / 7, limit));
-
-    auto messages = Llama::json::array();
-    for (std::size_t i = 1; i < end; ++i)
-    {
-        if (isUserRequest(i))
+        auto &msg = history[i];
+        if (msg.at("role") != "tool")
             continue;
-        if (history[i].at("content").is_string())
-            messages.push_back(history[i]);
-        else
-            messages.push_back({{"role", history[i].at("role")}, {"content", historyText(history[i])}});
-    }
+        const auto &content = msg.at("content").get_ref<const std::string &>();
+        if (content.starts_with("[TOOL] "))
+            continue;
 
-    if (messages.empty() && !force)
-        return;
-    if (messages.empty())
-        throw std::runtime_error("O contexto excedeu o limite e só restaram as instruções e os pedidos ativos.");
-
-    const auto discardedMessages = messages.size();
-    const auto availableBytes = maxContextBytes > retainedBytes ? maxContextBytes - retainedBytes : 0;
-    const auto maxSummaryBytes = std::min(desiredSummaryBytes, availableBytes);
-    const auto maxSummaryTokens = std::min(desiredSummaryTokens, maxSummaryBytes * 2 / 7);
-    if (!force && maxSummaryTokens == 0)
-        throw std::runtime_error("O contexto preservado não deixa espaço para o resumo. Divida a entrada ou use um modelo com mais contexto.");
-
-    if (mode == Compression::ForcedSummary)
-    {
-        // Limita a entrada do próprio compressor aos resultados mais recentes.
-        constexpr std::size_t summaryInputBudget = 128 * 1024;
-        std::size_t bytes = 0;
-        auto first = messages.end();
-        while (first != messages.begin())
-        {
-            const auto previous = std::prev(first);
-            const auto size = previous->dump(-1, ' ', false, Llama::json::error_handler_t::replace).size() + 1;
-            if (size > summaryInputBudget - bytes)
+        const bool failed = content.starts_with("Tool execution failed:") ||
+                            content.starts_with("Model transfer failed:");
+        std::string marker = "[TOOL] " + msg.value("name", std::string{}) +
+                             (failed ? " failed" : " success");
+        auto parent = i;
+        while (parent > 0 && history[parent].at("role") == "tool")
+            --parent;
+        if (history[parent].contains("tool_calls"))
+            for (const auto &call : history[parent].at("tool_calls"))
+            {
+                if (!call.contains("id") || call.at("id") != msg.at("tool_call_id"))
+                    continue;
+                const auto &raw = call.at("function").at("arguments");
+                const auto args = raw.is_string() ? Llama::json::parse(raw.get<std::string>(), nullptr, false) : raw;
+                for (const char *key : {"destination", "filePath", "path", "fileName"})
+                    if (args.contains(key) && args.at(key).is_string())
+                    {
+                        marker += " path=" + args.at(key).dump();
+                        break;
+                    }
                 break;
-            bytes += size;
-            first = previous;
-        }
-        messages.erase(messages.begin(), first);
-    }
-
-    std::string recap;
-    if (mode != Compression::ForcedCut && maxSummaryTokens != 0 && !messages.empty())
-    {
-        const auto arguments = Llama::json{
-            {"messages", std::move(messages)}, {"maxTokens", maxSummaryTokens}, {"maxBytes", maxSummaryBytes}};
-        const auto summary = tools.execute(ToolCaller::System, "compressor",
-                                           arguments.dump(-1, ' ', false, Llama::json::error_handler_t::replace)).get();
-        std::string error;
-        if (!summary.success)
-            error = "Falha ao comprimir histórico: " + summary.error;
-        else if (summary.output.find_first_not_of(" \t\r\n") == std::string::npos)
-            error = "O compressor retornou um resumo vazio.";
-        else if (summary.output.size() > maxSummaryBytes)
-            error = "O contexto ainda excede o limite estimado após a compressão.";
-        else
-            recap = summary.output;
-
-        if (!error.empty())
+            }
+        if (failed)
         {
-            if (!force)
-                throw std::runtime_error(error);
-            std::cerr << "[History] Corte obrigatório sem resumo: " << error << '\n';
+            const auto start = content.find(':') + 1;
+            const auto length = std::min<std::size_t>(content.find('\n', start) - start, 100);
+            const auto reason = content.substr(start, length);
+            marker += " reason=" + Llama::json(reason).dump(-1, ' ', false, Llama::json::error_handler_t::replace);
         }
+        marker += " content=pruned";
+        if (marker.size() >= content.size())
+            continue;
+        if (!saved)
+        {
+            checkpoint();
+            saved = true;
+        }
+        msg["content"] = std::move(marker);
+        ++count;
     }
-    if (force && recap.empty())
+    if (count)
+        Log::write("HISTORY", std::format("poda={} tokens_antes={} tokens_depois={}", count, before, usedTokens()));
+}
+
+void HistoryManager::prepareContext(const Model &model, const Llama::json &schemas)
+{
+    if (!model.num_ctx)
+        throw std::runtime_error("O contexto do modelo de chat não está configurado.");
+    if (activeModel != model.name || configuredCapacity != model.num_ctx)
     {
-        constexpr std::string_view notice = "Older messages and tool results were omitted to fit the context. "
-                                            "Verify the current state before repeating operations.";
-        if (availableBytes >= notice.size())
-            recap = notice;
+        if (!activeModel.empty())
+            checkpoint();
+        activeModel = model.name;
+        configuredCapacity = model.num_ctx;
+        capacity = model.num_ctx;
+        measuredTokens = 0;
+        seenMessages = std::min(currentRequestStart, history.size());
+        warningLevel = 0;
+        warning.clear();
+    }
+    schemaBytes = schemas.dump().size();
+    const auto usage = [&] { return usedTokens() * 100 / capacity; };
+    if (usage() >= Config::pruneAt)
+        pruneTools();
+
+    Log::write("HISTORY", std::format("modelo={} tokens={} n_ctx={} uso={}% fonte={}",
+                                     model.name, usedTokens(), capacity, usage(),
+                                     measuredTokens ? "servidor+delta" : "estimativa"));
+    if (usage() >= Config::automaticAt)
+    {
+        const auto result = compressContext(model, true);
+        if (!result.success)
+            throw std::runtime_error("Contexto crítico. " + result.error);
+        if (usage() >= Config::automaticAt)
+            throw std::runtime_error("O contexto permanece crítico após a compressão.");
     }
 
-    // Monta o novo contexto antes de trocar o original.
+    const int level = usage() >= Config::urgentAt ? Config::urgentAt :
+                      usage() >= Config::requireAt ? Config::requireAt :
+                      usage() >= Config::warnAt ? Config::warnAt : 0;
+    if (!level)
+        warning.clear();
+    if (level > warningLevel)
+    {
+        warning = std::format("\n[Context {}%] Pause todas as atividades e realize a compressão do contexto antes de continuar. "
+                              "Call compressContext with {{}}.", usage());
+        if (level >= Config::requireAt)
+            warning += " A compressão é necessária agora.";
+        if (level >= Config::urgentAt)
+            warning += " O sistema executará a compressão automaticamente aos 95%.";
+        Log::write("HISTORY", std::format("aviso={}%", level));
+    }
+    warningLevel = level;
+    history.front()["content"].get_ref<std::string &>() += warning;
+}
+
+void HistoryManager::recoverOverflow(const Model &model, std::size_t serverContext)
+{
+    capacity = serverContext;
+    measuredTokens = std::max(capacity, usedTokens());
+    measuredBytes = contextBytes();
+    pruneTools();
+    if (usedTokens() * 100 / capacity < Config::automaticAt)
+        return;
+    const auto result = compressContext(model, true);
+    if (!result.success)
+        throw std::runtime_error("Não foi possível recuperar o contexto: " + result.error);
+    if (usedTokens() * 100 / capacity >= Config::automaticAt)
+        throw std::runtime_error("O contexto permanece crítico após a recuperação.");
+}
+
+ToolResult HistoryManager::compressContext(const Model &model, bool automatic)
+{
+    const auto before = usedTokens();
+    const auto share = Config::compressionShare(before * 100 / capacity);
+    const auto target = capacity * share / 100;
+    const auto bytes = contextBytes();
+    const auto estimate = [&](std::size_t size)
+    {
+        return measuredTokens ? size * before / bytes : size * 2 / 7;
+    };
+    auto messages = Llama::json::array();
+    std::size_t selected = 0;
+    std::size_t end = 1;
+    // A última rodada ainda precisa ser lida pelo modelo. Nunca separe uma chamada dos seus resultados.
+    while (end < seenMessages && selected < target)
+    {
+        std::size_t next = end + 1;
+        while (next < history.size() && history[next].at("role") == "tool")
+            ++next;
+        if (next > seenMessages)
+            break;
+        for (; end < next; ++end)
+        {
+            if (end >= currentRequestStart && history[end].at("role") == "user")
+                continue;
+            messages.push_back(history[end]);
+            selected += estimate(messageBytes(history[end]) + 16);
+        }
+    }
+    if (automatic || !messages.empty())
+        checkpoint();
+    if (messages.empty())
+        return {false, "", "Não há histórico antigo disponível para compressão."};
+
+    const auto args = Llama::json{{"role", model.role}, {"model", model.name},
+                                  {"messages", std::move(messages)}, {"maxTokens", 2048}, {"maxBytes", 7168}};
+    const auto summary = tools.execute(ToolCaller::System, "compressor",
+                                       args.dump(-1, ' ', false, Llama::json::error_handler_t::replace)).get();
+    if (!summary.success)
+        return summary;
+
+    const std::string recap = "Conversation recap (historical context):\n" + summary.output;
+    if (estimate(recap.size() + 16) >= selected)
+        return {false, "", "O resumo não reduziu o contexto."};
+
     std::vector<Llama::json> compressed;
-    compressed.reserve(history.size());
     compressed.push_back(history.front());
-    if (!recap.empty())
-        compressed.push_back({{"role", "user"}, {"content", std::string(recapPrefix) + recap}});
-    const auto nextRequestStart = compressed.size();
-    for (std::size_t i = activeStart; i < history.size(); ++i)
-        if (i >= end || isUserRequest(i))
+    compressed.push_back({{"role", "user"}, {"content", recap}});
+    const auto nextRequestStart = compressed.size() + (currentRequestStart > end ? currentRequestStart - end : 0);
+    for (std::size_t i = std::min(currentRequestStart, end); i < history.size(); ++i)
+        if (i >= end || history[i].at("role") == "user")
             compressed.push_back(history[i]);
+    seenMessages = compressed.size() - (history.size() - seenMessages);
     history.swap(compressed);
     currentRequestStart = nextRequestStart;
-
-    if (force)
-        std::cerr << "[History] Compressão obrigatória após estouro de contexto. Mensagens removidas: "
-                  << discardedMessages << '\n';
-
-    std::cerr << "\n========== LOG HISTORICO RESUMO ==========\n"
-              << "[History] Limite estimado: " << limit << " tokens; resumo: "
-              << recap.size() << " bytes; contexto final estimado: "
-              << (retainedBytes + recap.size()) * 2 / 7 << " tokens\n"
-              << "[History] Content: " << recap << '\n'
-              << "============================================\n"
-              << std::flush;
+    Log::write("HISTORY", std::format("compressão={} modelo={} meta={}% tokens_antes={} tokens_depois={}",
+                                     automatic ? "automática" : "voluntária", model.name, share, before, usedTokens()));
+    return {true, "Context compressed. Resume the current task.", ""};
 }
 
 const std::vector<Llama::json> &

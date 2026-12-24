@@ -1,6 +1,7 @@
 #include "llama.h"
 #include "src/logging/logger.h"
 #include <algorithm>
+#include <format>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -24,6 +25,8 @@ namespace
         };
         if (model.num_predict > 0)
             body["max_tokens"] = model.num_predict;
+        if (stream)
+            body["stream_options"] = {{"include_usage", true}};
         return body;
     }
 
@@ -35,6 +38,8 @@ namespace
         {
             const auto &payload = body.empty() ? response->body : body;
             const auto message = "llama.cpp retornou HTTP " + std::to_string(response->status) + ": " + payload;
+            if (response->status == 500 && payload.find("failed to load") != std::string::npos)
+                throw std::runtime_error("Falha de infraestrutura ao carregar modelo: " + message);
             if (response->status == 400)
             {
                 const auto parsed = json::parse(payload, nullptr, false);
@@ -57,7 +62,7 @@ Llama::Llama() : client(Config::createHttpClient())
     client->set_write_timeout(60, 0);
 }
 
-httplib::Result Llama::post(httplib::Client &transport, std::string body,
+httplib::Result Llama::post(httplib::Client &transport, const Model &model, std::string body,
                            httplib::ContentReceiver receiver)
 {
     httplib::Request request;
@@ -65,6 +70,8 @@ httplib::Result Llama::post(httplib::Client &transport, std::string body,
     request.path = "/v1/chat/completions";
     request.set_header("Content-Type", "application/json");
     request.body = std::move(body);
+    Log::write("LLAMA.CPP", std::format("modelo={} n_ctx={} payload_bytes={} tokens_estimados={}",
+                                       model.name, model.num_ctx, request.body.size(), request.body.size() * 2 / 7));
     request.upload_progress = [this](std::size_t, std::size_t) { return !stopRequested(); };
     if (receiver)
         request.content_receiver = [this, receiver](const char *data, std::size_t size, std::size_t, std::size_t)
@@ -74,6 +81,8 @@ httplib::Result Llama::post(httplib::Client &transport, std::string body,
     if (stopRequested())
         throw Cancelled{};
     auto response = transport.send(request);
+    Log::write("LLAMA.CPP", "modelo=" + model.name + " HTTP=" +
+                               (response ? std::to_string(response->status) : "indisponível"));
     if (stopRequested())
         throw Cancelled{};
     return response;
@@ -109,7 +118,7 @@ std::string Llama::decision(const std::string &prompt, std::size_t maxTokens, Mo
     const auto body = requestBody(model, messages, false, "off");
 
     Log::write(cpu ? "LLAMA.CPU" : "LLAMA.CPP", "Iniciando decisão | modelo=" + model.name);
-    const auto response = post(*decisionClient, body.dump());
+    const auto response = post(*decisionClient, model, body.dump());
     checkResponse(response);
 
     return content(json::parse(response->body));
@@ -129,7 +138,7 @@ try
 
     auto body = requestBody(model, requestMessages, false, thinking);
 
-    auto response = post(*client, body.dump());
+    auto response = post(*client, model, body.dump());
 
     checkResponse(response);
 
@@ -208,6 +217,7 @@ try
     for (int continuation = 0; continuation <= maxContinuations; ++continuation)
     {
         json body = requestBody(model, conversation, true, thinking);
+        result.promptTokens = result.completionTokens = 0;
         if (!tools.empty())
             body["tools"] = tools;
 
@@ -236,6 +246,12 @@ try
             if (chunk.contains("error"))
                 throw std::runtime_error("Erro no streaming llama.cpp: " + chunk["error"].dump());
 
+            if (chunk.contains("usage") && chunk["usage"].is_object())
+            {
+                const auto &usage = chunk["usage"];
+                result.promptTokens = usage.value("prompt_tokens", std::size_t{0});
+                result.completionTokens = usage.value("completion_tokens", std::size_t{0});
+            }
             if (!chunk.contains("choices") || chunk["choices"].empty())
                 return;
 
@@ -308,7 +324,7 @@ try
             return true;
         };
 
-        auto response = post(*client, body.dump(-1, ' ', false, json::error_handler_t::replace), receiver);
+        auto response = post(*client, model, body.dump(-1, ' ', false, json::error_handler_t::replace), receiver);
 
         checkResponse(response, rawHead);
 
