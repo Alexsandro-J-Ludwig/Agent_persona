@@ -205,18 +205,28 @@ ChatResult Llama::chatStream(
     StreamCallback callback,
     ThinkCallback thinkCallback,
     std::string_view thinking,
-    const json &tools)
+    const json &tools,
+    int reasoningBudget,
+    std::string_view contextWarning)
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name +
                                 " | streaming=sim | thinking=" + std::string(thinking) +
                                 " | ferramentas=" + std::to_string(tools.size()));
     json conversation = messages;
+    // Aviso transitório depois do lote completo de ferramentas, sem alterar o prefixo em cache.
+    if (!contextWarning.empty())
+        conversation.push_back({{"role", "user"}, {"content", contextWarning}});
     ChatResult result;
     constexpr int maxContinuations = 3;
     for (int continuation = 0; continuation <= maxContinuations; ++continuation)
     {
         json body = requestBody(model, conversation, true, thinking);
+        if (reasoningBudget >= 0 && thinking != "off")
+        {
+            body["reasoning_budget_tokens"] = reasoningBudget;
+            Log::write("LLAMA.CPP", std::format("reasoning_effort={} reasoning_budget_tokens={}", thinking, reasoningBudget));
+        }
         result.promptTokens = result.completionTokens = 0;
         if (!tools.empty())
             body["tools"] = tools;
@@ -246,6 +256,13 @@ try
             if (chunk.contains("error"))
                 throw std::runtime_error("Erro no streaming llama.cpp: " + chunk["error"].dump());
 
+            if (chunk.contains("timings") && chunk["timings"].is_object())
+            {
+                const auto &timings = chunk["timings"];
+                Log::write("LLAMA.CPP", std::format("cache_n={} prompt_n={} prompt_ms={} predicted_ms={}",
+                    timings.value("cache_n", json()).dump(), timings.value("prompt_n", json()).dump(),
+                    timings.value("prompt_ms", json()).dump(), timings.value("predicted_ms", json()).dump()));
+            }
             if (chunk.contains("usage") && chunk["usage"].is_object())
             {
                 const auto &usage = chunk["usage"];
@@ -356,10 +373,13 @@ try
 
         if (current.empty())
         {
-            if (thinking == "off")
+            if (thinking == "off" || reasoningBudget == 0)
                 throw std::runtime_error(
                     "Geração truncada sem conteúdo; verifique o limite de tokens do llama.cpp.");
-            thinking = "off";
+            if (reasoningBudget >= 0)
+                reasoningBudget = 0;
+            else
+                thinking = "off";
 
             conversation.push_back(
                 {{"role", "user"},

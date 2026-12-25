@@ -463,12 +463,6 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
         Log::write("HISTORY", std::format("aviso={}%", level));
     }
     warningLevel = level;
-
-    // Substitui o aviso anterior em vez de acumular vários blocos no system prompt.
-    auto &sysContent = history.front()["content"].get_ref<std::string &>();
-    stripContextWarning(sysContent);
-    if (!warning.empty())
-        sysContent += warning;
 }
 
 void HistoryManager::recoverOverflow(const Model &model, std::size_t serverContext)

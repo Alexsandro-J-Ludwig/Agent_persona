@@ -32,6 +32,7 @@ public:
                     const std::string &tool_call_id = "");
 
     void prepareContext(const Model &model, const Llama::json &schemas);
+    std::string_view contextWarning() const { return warning; }
     void recoverOverflow(const Model &model, std::size_t serverContext);
     void recordUsage(const ChatResult &result);
     ToolResult compressContext(const Model &model, bool automatic = false);

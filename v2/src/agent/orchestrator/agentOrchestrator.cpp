@@ -1,4 +1,5 @@
 #include "agentOrchestrator.h"
+#include "coderBudget.h"
 #include "toolHistoryOutput.h"
 #include <stdexcept>
 #include <sstream>
@@ -382,6 +383,7 @@ std::string Orquestrador::run(
     nlohmann::json executedTools = nlohmann::json::array();
     // ------ END request-scoped recovery state ------
 
+    CoderBudget coderBudget;
     for (int round = 0;; round++)
     {
         checkStop();
@@ -430,13 +432,16 @@ std::string Orquestrador::run(
                 thinkChunk(chunk);
         };
 
-        const auto stream = [&](std::string_view effort)
+        const bool adaptive = role == ModelRole::Coder && thinking == "high";
+        const int budget = toolsAllowed ? coderBudget.tokens() : CoderBudget::planning;
+        const auto stream = [&](std::string_view effort, int reasoningBudget)
         {
             try
             {
                 auto result = streamWithContextRecovery(model, [&](const std::vector<Llama::json> &messages)
                 {
-                    return llama.chatStream(model, messages, onModelChunk, onModelThink, effort, activeTools);
+                    return llama.chatStream(model, messages, onModelChunk, onModelThink, effort, activeTools,
+                                            reasoningBudget, manager.contextWarning());
                 }, roundText);
                 checkStop();
                 return result;
@@ -447,7 +452,7 @@ std::string Orquestrador::run(
                 throw;
             }
         };
-        response = stream(thinking);
+        response = stream(thinking, adaptive ? budget : -1);
 
         if (audio)
             speech.flush();
@@ -462,7 +467,7 @@ std::string Orquestrador::run(
             checkStop();
             std::cerr << "[RUN] rodada invalida, repetindo sem thinking\n";
 
-            response = stream("off");
+            response = adaptive ? stream(thinking, 0) : stream("off", -1);
 
             if (audio)
                 speech.flush();
@@ -665,6 +670,10 @@ std::string Orquestrador::run(
                         { return call.at("function").at("name") == "modelTransfer"; }))
             manager.checkpoint();
         taskManager.toolCalling(regularCalls, onResult);
+        if (adaptive && role == ModelRole::Coder)
+            coderBudget.afterTools(executedTools.back().at("results"));
+        else
+            coderBudget = CoderBudget{};
     }
 
     return response.response;

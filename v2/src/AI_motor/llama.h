@@ -77,7 +77,9 @@ public:
         StreamCallback callback,
         ThinkCallback thinkCallback,
         std::string_view thinking = "off",
-        const json &tools = json::array());
+        const json &tools = json::array(),
+        int reasoningBudget = -1,
+        std::string_view contextWarning = {});
 
 private:
     httplib::Result post(httplib::Client &transport, const Model &model, std::string body,
