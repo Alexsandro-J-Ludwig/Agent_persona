@@ -140,11 +140,11 @@ namespace
                 encoding.back() == encoding.front())
                 encoding = encoding.substr(1, encoding.size() - 2);
         }
-        std::unique_ptr<htmlDoc, decltype(&xmlFreeDoc)> doc(
-            htmlReadMemory(body.data(), static_cast<int>(body.size()), url.c_str(),
-                           encoding.empty() ? nullptr : encoding.c_str(),
-                           HTML_PARSE_RECOVER | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING | HTML_PARSE_NONET),
-            &xmlFreeDoc);
+        std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)> doc(
+        htmlReadMemory(body.data(), static_cast<int>(body.size()), url.c_str(),
+                    encoding.empty() ? nullptr : encoding.c_str(),
+                    HTML_PARSE_RECOVER | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING | HTML_PARSE_NONET),
+        &xmlFreeDoc);
         if (!doc)
             throw std::runtime_error("Não foi possível interpretar a página HTML.");
         std::string output;

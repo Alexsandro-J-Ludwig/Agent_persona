@@ -7,7 +7,7 @@ ToolResult InternalTools::compressor(const std::string &arguments)
     const auto maxTokens = request.at("maxTokens").get<std::size_t>();
     const auto maxBytes = request.at("maxBytes").get<std::size_t>();
     auto model = getModel(request.at("role").get<ModelRole>());
-    if (model.name != request.at("model") || model.backend != ModelBackend::LlmServer)
+    if (model.name != request.at("model").get<std::string>() || model.backend != ModelBackend::LlmServer)
         return {false, "", "Modelo ativo incompatível com a compressão."};
     if (!history.is_array() || history.empty() || !maxTokens || !maxBytes)
         return {false, "", "Histórico ou orçamento de compressão inválido."};
