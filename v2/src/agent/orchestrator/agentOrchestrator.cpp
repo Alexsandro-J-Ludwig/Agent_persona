@@ -1,4 +1,5 @@
 #include "agentOrchestrator.h"
+#include "toolHistoryOutput.h"
 #include <stdexcept>
 #include <sstream>
 // ------ BEGIN response recovery dependency ------
@@ -585,10 +586,8 @@ std::string Orquestrador::run(
                                                            {"success", r.success},
                                                            {"error", r.error.substr(0, 1000)}});
 
-                std::string output = r.success
-                                         ? r.output
-                                         : "Tool execution failed: " +
-                                               r.error + "\n" + r.output;
+                std::string output = ToolHistory::render(
+                    name, r.output, r.success ? "" : "Tool execution failed: " + r.error + "\n");
 
                 constexpr std::string_view transferTag = "#TRANSFER# ";
 

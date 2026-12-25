@@ -4,11 +4,20 @@
 #include <algorithm>
 #include <atomic>
 #include <fstream>
+#include <string>
+#include <vector>
 #include "../internal_tools/internalTools.h"
 #include "../internal_tools/definitions.h"
 
 namespace
 {
+    constexpr std::size_t kKeepRecentPercent = 40;
+    constexpr std::size_t kMaxChunkBytes = 96 * 1024;       // ~27k tokens por chamada do compressor
+    constexpr std::size_t kMaxSingleMsgBytes = 48 * 1024;   // evita que 1 tool output gigante estoure o lote
+    constexpr std::size_t kTotalSummaryMaxBytes = 8192;
+    constexpr std::size_t kTotalSummaryMaxTokens = 2048;
+    constexpr int kMaxSplitDepth = 1;
+
     std::string historyText(const Llama::json &message)
     {
         const auto &content = message.at("content");
@@ -32,6 +41,182 @@ namespace
         if (message.contains("tool_calls"))
             bytes += message["tool_calls"].dump().size();
         return bytes;
+    }
+
+    void stripContextWarning(std::string &content)
+    {
+        while (true)
+        {
+            const auto pos = content.find("\n[Context ");
+            if (pos == std::string::npos)
+                break;
+            const auto end = content.find('\n', pos + 1);
+            if (end == std::string::npos)
+                content.erase(pos);
+            else
+                content.erase(pos, end - pos);
+        }
+    }
+
+    Llama::json sanitizeForCompressor(const Llama::json &message)
+    {
+        Llama::json copy = message;
+        if (copy.contains("content") && copy["content"].is_string())
+        {
+            auto &text = copy["content"].get_ref<std::string &>();
+            if (text.size() > kMaxSingleMsgBytes)
+            {
+                const std::size_t head = kMaxSingleMsgBytes * 2 / 3;
+                const std::size_t tail = kMaxSingleMsgBytes / 4;
+                text = text.substr(0, head) +
+                       "\n...[truncated for compression]...\n" +
+                       text.substr(text.size() - tail);
+            }
+        }
+        return copy;
+    }
+
+    struct MessageGroup
+    {
+        std::size_t begin;
+        std::size_t end;
+        std::size_t bytes;
+    };
+
+    std::vector<MessageGroup> collectGroups(
+        const std::vector<Llama::json> &history,
+        std::size_t start,
+        std::size_t limit)
+    {
+        std::vector<MessageGroup> groups;
+        std::size_t i = start;
+        while (i < limit)
+        {
+            std::size_t next = i + 1;
+            while (next < history.size() && history[next].at("role") == "tool")
+                ++next;
+            if (next > limit)
+                break;
+
+            std::size_t groupBytes = 0;
+            for (std::size_t j = i; j < next; ++j)
+                groupBytes += messageBytes(history[j]) + 16;
+
+            groups.push_back({i, next, groupBytes});
+            i = next;
+        }
+        return groups;
+    }
+
+    std::vector<Llama::json> packIntoChunks(
+        const std::vector<Llama::json> &history,
+        const std::vector<MessageGroup> &groups,
+        std::size_t groupCount,
+        std::size_t currentRequestStart)
+    {
+        std::vector<Llama::json> chunks;
+        auto currentChunk = Llama::json::array();
+        std::size_t currentChunkBytes = 0;
+
+        for (std::size_t g = 0; g < groupCount; ++g)
+        {
+            auto groupJson = Llama::json::array();
+            std::size_t sanitizedBytes = 0;
+
+            for (std::size_t i = groups[g].begin; i < groups[g].end; ++i)
+            {
+                if (i >= currentRequestStart && history[i].at("role") == "user")
+                    continue;
+                auto clean = sanitizeForCompressor(history[i]);
+                sanitizedBytes += clean.dump(-1, ' ', false, Llama::json::error_handler_t::replace).size() + 2;
+                groupJson.push_back(std::move(clean));
+            }
+
+            if (groupJson.empty())
+                continue;
+
+            if (!currentChunk.empty() && currentChunkBytes + sanitizedBytes > kMaxChunkBytes)
+            {
+                chunks.push_back(std::move(currentChunk));
+                currentChunk = Llama::json::array();
+                currentChunkBytes = 0;
+            }
+
+            for (auto &item : groupJson)
+                currentChunk.push_back(std::move(item));
+            currentChunkBytes += sanitizedBytes;
+        }
+
+        if (!currentChunk.empty())
+            chunks.push_back(std::move(currentChunk));
+
+        return chunks;
+    }
+
+    ToolResult runCompressorChunk(
+        InternalTools &tools,
+        const Model &model,
+        const Llama::json &chunk,
+        std::size_t maxTokens,
+        std::size_t maxBytes,
+        int depth = 0)
+    {
+        const auto args = Llama::json{
+            {"role", model.role},
+            {"model", model.name},
+            {"messages", chunk},
+            {"maxTokens", maxTokens},
+            {"maxBytes", maxBytes}};
+
+        const auto result = tools.execute(
+                                     ToolCaller::System,
+                                     "compressor",
+                                     args.dump(-1, ' ', false, Llama::json::error_handler_t::replace))
+                                .get();
+
+        if (result.success || result.error == "O compressor retornou uma resposta vazia.")
+            return result;
+
+        // Se falhar (ex.: timeout/overflow) e ainda houver como dividir o lote, quebra ao meio.
+        if (depth >= kMaxSplitDepth || chunk.size() <= 1)
+            return result;
+
+        std::size_t split = chunk.size() / 2;
+        // Evita cortar no meio de respostas de tool_calls.
+        while (split < chunk.size() && chunk[split].at("role") == "tool")
+            ++split;
+        if (split == chunk.size())
+        {
+            split = chunk.size() / 2;
+            while (split > 0 && chunk[split].at("role") == "tool")
+                --split;
+        }
+        if (split == 0 || split >= chunk.size())
+            return result;
+
+        auto left = Llama::json::array();
+        auto right = Llama::json::array();
+        for (std::size_t i = 0; i < split; ++i)
+            left.push_back(chunk[i]);
+        for (std::size_t i = split; i < chunk.size(); ++i)
+            right.push_back(chunk[i]);
+
+        Log::write("HISTORY", std::format(
+                                  "compressor falhou no lote (msgs={}); dividindo em {} + {} (profundidade={})",
+                                  chunk.size(), left.size(), right.size(), depth + 1));
+
+        const std::size_t subTokens = std::max<std::size_t>(384, maxTokens / 2);
+        const std::size_t subBytes = std::max<std::size_t>(1024, maxBytes / 2);
+
+        const auto leftRes = runCompressorChunk(tools, model, left, subTokens, subBytes, depth + 1);
+        if (!leftRes.success)
+            return leftRes;
+
+        const auto rightRes = runCompressorChunk(tools, model, right, subTokens, subBytes, depth + 1);
+        if (!rightRes.success)
+            return rightRes;
+
+        return {true, leftRes.output + "\n\n" + rightRes.output, ""};
     }
 
     std::string runtimeContext()
@@ -131,7 +316,7 @@ void HistoryManager::recordUsage(const ChatResult &result)
     measuredTokens = result.promptTokens;
     seenMessages = history.size();
     Log::write("HISTORY", std::format("modelo={} prompt_tokens={} completion_tokens={} n_ctx={}",
-                                     activeModel, measuredTokens, result.completionTokens, capacity));
+                                      activeModel, measuredTokens, result.completionTokens, capacity));
 }
 
 void HistoryManager::checkpoint() const
@@ -222,63 +407,12 @@ void HistoryManager::beginRequest()
     currentRequestStart = history.size();
 }
 
+/*
 void HistoryManager::pruneTools()
 {
-    bool saved = false;
-    std::size_t count = 0;
-    const auto before = usedTokens();
-    for (std::size_t i = 1; i < seenMessages; ++i)
-    {
-        auto &msg = history[i];
-        if (msg.at("role") != "tool")
-            continue;
-        const auto &content = msg.at("content").get_ref<const std::string &>();
-        if (content.starts_with("[TOOL] "))
-            continue;
-
-        const bool failed = content.starts_with("Tool execution failed:") ||
-                            content.starts_with("Model transfer failed:");
-        std::string marker = "[TOOL] " + msg.value("name", std::string{}) +
-                             (failed ? " failed" : " success");
-        auto parent = i;
-        while (parent > 0 && history[parent].at("role") == "tool")
-            --parent;
-        if (history[parent].contains("tool_calls"))
-            for (const auto &call : history[parent].at("tool_calls"))
-            {
-                if (!call.contains("id") || call.at("id") != msg.at("tool_call_id"))
-                    continue;
-                const auto &raw = call.at("function").at("arguments");
-                const auto args = raw.is_string() ? Llama::json::parse(raw.get<std::string>(), nullptr, false) : raw;
-                for (const char *key : {"destination", "filePath", "path", "fileName"})
-                    if (args.contains(key) && args.at(key).is_string())
-                    {
-                        marker += " path=" + args.at(key).dump();
-                        break;
-                    }
-                break;
-            }
-        if (failed)
-        {
-            const auto start = content.find(':') + 1;
-            const auto length = std::min<std::size_t>(content.find('\n', start) - start, 100);
-            const auto reason = content.substr(start, length);
-            marker += " reason=" + Llama::json(reason).dump(-1, ' ', false, Llama::json::error_handler_t::replace);
-        }
-        marker += " content=pruned";
-        if (marker.size() >= content.size())
-            continue;
-        if (!saved)
-        {
-            checkpoint();
-            saved = true;
-        }
-        msg["content"] = std::move(marker);
-        ++count;
-    }
-    if (count)
-        Log::write("HISTORY", std::format("poda={} tokens_antes={} tokens_depois={}", count, before, usedTokens()));
+    // Desativada para evitar falsos positivos de erro no modelo e preservar o KV cache.
 }
+*/
 
 void HistoryManager::prepareContext(const Model &model, const Llama::json &schemas)
 {
@@ -298,12 +432,10 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
     }
     schemaBytes = schemas.dump().size();
     const auto usage = [&] { return usedTokens() * 100 / capacity; };
-    if (usage() >= Config::pruneAt)
-        pruneTools();
 
     Log::write("HISTORY", std::format("modelo={} tokens={} n_ctx={} uso={}% fonte={}",
-                                     model.name, usedTokens(), capacity, usage(),
-                                     measuredTokens ? "servidor+delta" : "estimativa"));
+                                      model.name, usedTokens(), capacity, usage(),
+                                      measuredTokens ? "servidor+delta" : "estimativa"));
     if (usage() >= Config::automaticAt)
     {
         const auto result = compressContext(model, true);
@@ -317,8 +449,10 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
                       usage() >= Config::requireAt ? Config::requireAt :
                       usage() >= Config::warnAt ? Config::warnAt : 0;
     if (!level)
+    {
         warning.clear();
-    if (level > warningLevel)
+    }
+    else if (level > warningLevel)
     {
         warning = std::format("\n[Context {}%] Pause todas as atividades e realize a compressão do contexto antes de continuar. "
                               "Call compressContext with {{}}.", usage());
@@ -329,7 +463,12 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
         Log::write("HISTORY", std::format("aviso={}%", level));
     }
     warningLevel = level;
-    history.front()["content"].get_ref<std::string &>() += warning;
+
+    // Substitui o aviso anterior em vez de acumular vários blocos no system prompt.
+    auto &sysContent = history.front()["content"].get_ref<std::string &>();
+    stripContextWarning(sysContent);
+    if (!warning.empty())
+        sysContent += warning;
 }
 
 void HistoryManager::recoverOverflow(const Model &model, std::size_t serverContext)
@@ -337,7 +476,6 @@ void HistoryManager::recoverOverflow(const Model &model, std::size_t serverConte
     capacity = serverContext;
     measuredTokens = std::max(capacity, usedTokens());
     measuredBytes = contextBytes();
-    pruneTools();
     if (usedTokens() * 100 / capacity < Config::automaticAt)
         return;
     const auto result = compressContext(model, true);
@@ -350,60 +488,136 @@ void HistoryManager::recoverOverflow(const Model &model, std::size_t serverConte
 ToolResult HistoryManager::compressContext(const Model &model, bool automatic)
 {
     const auto before = usedTokens();
-    const auto share = Config::compressionShare(before * 100 / capacity);
-    const auto target = capacity * share / 100;
     const auto bytes = contextBytes();
     const auto estimate = [&](std::size_t size)
     {
-        return measuredTokens ? size * before / bytes : size * 2 / 7;
+        return (measuredTokens && bytes) ? size * before / bytes : size * 2 / 7;
     };
-    auto messages = Llama::json::array();
-    std::size_t selected = 0;
-    std::size_t end = 1;
-    // A última rodada ainda precisa ser lida pelo modelo. Nunca separe uma chamada dos seus resultados.
-    while (end < seenMessages && selected < target)
-    {
-        std::size_t next = end + 1;
-        while (next < history.size() && history[next].at("role") == "tool")
-            ++next;
-        if (next > seenMessages)
-            break;
-        for (; end < next; ++end)
-        {
-            if (end >= currentRequestStart && history[end].at("role") == "user")
-                continue;
-            messages.push_back(history[end]);
-            selected += estimate(messageBytes(history[end]) + 16);
-        }
-    }
-    if (automatic || !messages.empty())
-        checkpoint();
-    if (messages.empty())
+
+    const std::size_t limit = std::min(seenMessages, history.size());
+    const auto groups = collectGroups(history, 1, limit);
+    if (groups.empty())
         return {false, "", "Não há histórico antigo disponível para compressão."};
 
-    const auto args = Llama::json{{"role", model.role}, {"model", model.name},
-                                  {"messages", std::move(messages)}, {"maxTokens", 2048}, {"maxBytes", 7168}};
-    const auto summary = tools.execute(ToolCaller::System, "compressor",
-                                       args.dump(-1, ' ', false, Llama::json::error_handler_t::replace)).get();
-    if (!summary.success)
-        return summary;
+    // Preserva os últimos 40% do contexto máximo (mais recentes) intactos.
+    const std::size_t keepBudget = capacity * kKeepRecentPercent / 100;
+    std::size_t retainedTokens = estimate(schemaBytes + messageBytes(history.front()) + 16) + kTotalSummaryMaxTokens;
+    for (std::size_t i = limit; i < history.size(); ++i)
+        retainedTokens += estimate(messageBytes(history[i]) + 16);
 
-    const std::string recap = "Conversation recap (historical context):\n" + summary.output;
-    if (estimate(recap.size() + 16) >= selected)
-        return {false, "", "O resumo não reduziu o contexto."};
+    // Caminha do mais recente para o mais antigo para descobrir quantos grupos finais manter.
+    std::size_t compressGroupCount = groups.size();
+    while (compressGroupCount > 0)
+    {
+        const std::size_t groupTokens = estimate(groups[compressGroupCount - 1].bytes);
+        if (retainedTokens + groupTokens > keepBudget)
+            break;
+        retainedTokens += groupTokens;
+        --compressGroupCount;
+    }
+
+    // Se a chamada foi voluntária e tudo coube nos 40%, ainda permite comprimir a fatia padrão se houver margem.
+    if (compressGroupCount == 0)
+    {
+        if (automatic)
+            return {false, "", "O histórico já está dentro da janela recente de 40%."};
+        return {false, "", "Não há histórico antigo além dos últimos 40% para comprimir."};
+    }
+
+    std::size_t selected = 0;
+    for (std::size_t g = 0; g < compressGroupCount; ++g)
+        selected += estimate(groups[g].bytes);
+
+    auto chunks = packIntoChunks(history, groups, compressGroupCount, currentRequestStart);
+    if (automatic || !chunks.empty())
+        checkpoint();
+    if (chunks.empty())
+        return {false, "", "Não há histórico antigo disponível para compressão."};
+
+    Log::write("HISTORY", std::format(
+                              "compressão iniciada | modelo={} chunks={} tokens_selecionados={} meta_restante<=40%",
+                              model.name, chunks.size(), selected));
+
+    const std::size_t chunkCount = chunks.size();
+    const std::size_t perChunkBytes = std::max<std::size_t>(1024, kTotalSummaryMaxBytes / chunkCount);
+    const std::size_t perChunkTokens = std::max<std::size_t>(384, kTotalSummaryMaxTokens / chunkCount);
+
+    std::string fallbackReason;
+    std::string recap = "Conversation recap (historical context):\n";
+    for (std::size_t idx = 0; idx < chunkCount; ++idx)
+    {
+        const auto part = runCompressorChunk(tools, model, chunks[idx], perChunkTokens, perChunkBytes);
+        if (!part.success)
+        {
+            if (!automatic)
+                return part;
+            fallbackReason = part.error.empty() ? "Falha no compressor." : part.error;
+            break;
+        }
+
+        if (chunkCount > 1)
+            recap += std::format("\n[Part {}/{}]\n", idx + 1, chunkCount);
+        recap += part.output;
+        if (!recap.empty() && recap.back() != '\n')
+            recap += '\n';
+    }
+
+    if (fallbackReason.empty() && estimate(recap.size() + 16) >= selected)
+    {
+        if (!automatic)
+            return {false, "", "O resumo não reduziu o contexto."};
+        fallbackReason = "O resumo não reduziu o contexto.";
+    }
+
+    if (!fallbackReason.empty())
+    {
+        Log::write("HISTORY", "fallback local sem resumo | " + fallbackReason);
+        // Sem resumo, a reserva pode manter mais grupos recentes inteiros.
+        retainedTokens -= kTotalSummaryMaxTokens;
+        while (compressGroupCount > 0)
+        {
+            const auto tokens = estimate(groups[compressGroupCount - 1].bytes);
+            if (retainedTokens + tokens > keepBudget)
+                break;
+            retainedTokens += tokens;
+            --compressGroupCount;
+        }
+    }
+
+    const std::size_t end = compressGroupCount ? groups[compressGroupCount - 1].end : 1;
 
     std::vector<Llama::json> compressed;
-    compressed.push_back(history.front());
-    compressed.push_back({{"role", "user"}, {"content", recap}});
-    const auto nextRequestStart = compressed.size() + (currentRequestStart > end ? currentRequestStart - end : 0);
+    auto sysMsg = history.front();
+    stripContextWarning(sysMsg["content"].get_ref<std::string &>());
+    compressed.push_back(std::move(sysMsg));
+    if (fallbackReason.empty())
+        compressed.push_back({{"role", "user"}, {"content", recap}});
+
+    const auto nextRequestStart =
+        compressed.size() + (currentRequestStart > end ? currentRequestStart - end : 0);
+
     for (std::size_t i = std::min(currentRequestStart, end); i < history.size(); ++i)
+    {
         if (i >= end || history[i].at("role") == "user")
             compressed.push_back(history[i]);
-    seenMessages = compressed.size() - (history.size() - seenMessages);
+    }
+
+    const std::size_t unseenCount = history.size() > seenMessages ? (history.size() - seenMessages) : 0;
+    seenMessages = compressed.size() > unseenCount ? (compressed.size() - unseenCount) : 1;
     history.swap(compressed);
     currentRequestStart = nextRequestStart;
-    Log::write("HISTORY", std::format("compressão={} modelo={} meta={}% tokens_antes={} tokens_depois={}",
-                                     automatic ? "automática" : "voluntária", model.name, share, before, usedTokens()));
+    warningLevel = 0;
+    warning.clear();
+
+    Log::write("HISTORY", std::format(
+                              "compressão={} modelo={} chunks={} tokens_antes={} tokens_depois={} uso_depois={}%",
+                              automatic ? "automática" : "voluntária",
+                              model.name,
+                              chunkCount,
+                              before,
+                              usedTokens(),
+                              usedTokens() * 100 / capacity));
+
     return {true, "Context compressed. Resume the current task.", ""};
 }
 

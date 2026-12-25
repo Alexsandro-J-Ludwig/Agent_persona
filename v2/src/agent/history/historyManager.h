@@ -44,7 +44,7 @@ private:
 
     std::size_t contextBytes() const;
     std::size_t usedTokens() const;
-    void pruneTools();
+    //void pruneTools();
     std::string activeModel;
     std::size_t capacity = 0;
     std::size_t configuredCapacity = 0;

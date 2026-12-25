@@ -166,11 +166,13 @@ namespace ToolSchemas
 
     inline json editFile()
     {
-        json init = integer("First line, inclusive. Defaults to 1.", 1, 2147483647, 1);
-        json ends = prop("integer", "Inclusive last line, at least init. Defaults to EOF.");
-        ends["minimum"] = 1;
+        json init = prop("integer", "First line to replace, inclusive. Requires ends.");
+        init["minimum"] = 1;
+        json ends = prop("integer", "Last line to replace, inclusive, at least init. 0 means EOF. Requires init.");
+        ends["minimum"] = 0;
         return makeTool("editFile",
-                        "Replace inclusive lines. Omitting both bounds replaces the entire file. Read first. "
+                        "Replace inclusive lines init..ends; ends=0 means EOF. Pass both, or omit both to replace the entire file. "
+                        "Passing only one is an error. Read first. "
                         "Review oldContent and newContent after saving. Editing does not compile or validate the file. "
                         "Use execDocker for builds and tests. File limit: 25 MiB.",
                         {{"filePath", workspaceFile()}, {"init", init}, {"ends", ends},
@@ -320,7 +322,7 @@ namespace ToolSchemas
             "Run a command in the active Docker sandbox. Workspace changes persist on the host. "
             "Returns exit_code, timed_out and combined output.",
             {{"command", nonempty("Bash command starting in /workspace.")},
-             {"timeout_sec", integer("Seconds, clamped to 5-600.", 1, 900, 120)}},
+             {"timeout_sec", integer("Seconds, 5-600.", 5, 600, 120)}},
             {"command"});
     }
 

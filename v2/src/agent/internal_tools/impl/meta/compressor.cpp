@@ -14,8 +14,11 @@ ToolResult InternalTools::compressor(const std::string &arguments)
 
     Log::write("TOOLS", "compressor | modelo=" + model.name);
     const auto serialized = history.dump(-1, ' ', false, Llama::json::error_handler_t::replace);
-    model.num_predict = maxTokens;
-    constexpr int maxAttempts = 3;
+    const bool useLow = supportsThinkingLevel(model.think_tags, "low");
+    // max_tokens inclui o raciocínio. A reserva não amplia o limite em bytes do resumo.
+    constexpr std::size_t reasoningReserve = 1024;
+    model.num_predict = maxTokens + (useLow ? reasoningReserve : 0);
+    constexpr int maxAttempts = 2;
     std::string lastError;
     for (int attempt = 0; attempt < maxAttempts; attempt++)
     {
@@ -70,15 +73,41 @@ UNCERTAINTY AND MISSING INFORMATION
                                         targetBytes, maxBytes, serialized);
         try
         {
-            const auto response = llama.generate(model, prompt);
+            const auto response = llama.generate(model, prompt, useLow ? "low" : "off");
             auto summary = Llama::content(response);
-
-            if (summary.find_first_not_of(" \t\r\n") == std::string::npos)
+            const auto &choice = response.at("choices").front();
+            const auto &message = choice.at("message");
+            const auto finish = choice.value("finish_reason", json());
+            if (message.contains("content") && message["content"].is_array())
             {
+                for (const auto &part : message["content"])
+                    if (part.is_object() && part.value("type", json()) == "text" &&
+                        part.contains("text") && part["text"].is_string())
+                        summary += part["text"].get_ref<const std::string &>();
+            }
+
+            if (summary.find_first_not_of(" \t\r\n\f\v") == std::string::npos)
+            {
+                const auto usage = response.value("usage", json());
+                std::string details;
+                for (const auto *key : {"reasoning_content", "reasoning", "thinking"})
+                {
+                    if (!message.contains(key))
+                        continue;
+                    const auto &field = message.at(key);
+                    const auto bytes = field.is_string() ? field.get_ref<const std::string &>().size()
+                                                         : field.is_null() ? 0 : field.dump().size();
+                    details += std::format(" {}_bytes={}", key, bytes);
+                }
+                Log::write("TOOLS", std::format(
+                    "compressor | resposta vazia tentativa={}/{} max_tokens={} finish_reason={} completion_tokens={}{}",
+                    attempt + 1, maxAttempts, model.num_predict, finish.dump(),
+                    usage.is_object() ? usage.value("completion_tokens", json()).dump() : "null", details));
                 lastError = "O compressor retornou uma resposta vazia.";
+                model.num_predict += reasoningReserve;
                 continue;
             }
-            if (summary.size() > maxBytes || response.at("choices").front().value("finish_reason", Llama::json()) == "length")
+            if (summary.size() > maxBytes || finish == "length")
             {
                 lastError = "O resumo excedeu o orçamento disponível.";
                 continue;

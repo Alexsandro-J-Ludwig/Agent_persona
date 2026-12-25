@@ -153,10 +153,10 @@ ToolResult InternalTools::editFile(const std::string &arguments)
             return {false, "", "init e ends devem ser inteiros"};
 
         const auto startRaw = args.value("init", std::int64_t{1});
-        const auto endRaw = args.value("ends", std::int64_t{0});
+     const auto endRaw = args.value("ends", std::int64_t{0});
 
-        if (startRaw < 1 || (args.contains("ends") && (endRaw < 1 || endRaw < startRaw)))
-            return {false, "", "Intervalo inválido: init começa em 1 e ends deve ser >= init"};
+     if (startRaw < 1 || (args.contains("ends") && endRaw != 0 && (endRaw < 1 || endRaw < startRaw)))
+         return {false, "", "Intervalo inválido: init começa em 1 e ends deve ser >= init (ou 0 para o fim)"};
 
         const size_t startLine = static_cast<size_t>(startRaw);
 
