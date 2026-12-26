@@ -23,10 +23,20 @@ namespace
         std::string text(prompt.substr(first, last - first + 1));
         std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch)
                        { return static_cast<char>(std::tolower(ch)); });
+        if (text.starts_with("pá") || text.starts_with("pÁ"))
+            text.replace(1, 2, "a");
+        const bool repeatedR = text.ends_with("rr");
+        if (text.starts_with('p'))
+            text.erase(std::unique(text.begin(), text.end(), [](char a, char b)
+                                   { return a == b && (a == 'p' || a == 'a' || a == 'r' || a == 'e'); }),
+                       text.end());
         return text == "/stop" || text == "/parar" || text == "stop" || text == "pare" ||
-               text == "para" || text == "parar" || text == "pode parar" ||
+               text == "para" || text == "parar" || (repeatedR && text == "par") || text == "pode parar" ||
                text == "pare por favor" || text == "para por favor" || text == "pode parar agora" ||
-               text == "pare agora" || text == "interrompa a tarefa";
+               text == "pare agora" || text == "para agora" || text == "interrompa a tarefa" ||
+               text == "interrompa" || text == "cancela" || text == "cancele" || text == "cancelar" ||
+               text == "cancela a tarefa" || text == "cancele a tarefa" || text == "pare de gerar" ||
+               text == "para de gerar" || text == "chega" || text == "chega disso";
     }
 }
 
@@ -86,6 +96,7 @@ void Chat::sendMessage(const Request &request)
        std::lock_guard workerLock(workerMutex);
        bool timerStarted = false;
        std::string phaseText;
+       bool priorityReply = false;
 
 std::optional<MessageId> current;
 std::optional<MessageId> thinkCurrent;
@@ -390,6 +401,14 @@ auto onTool = [&](
     const ToolResult &result)
 {
     flushOutput();
+    // A resposta à dúvida pode vir junto da próxima ferramenta, antes do relatório final.
+    if (priorityReply)
+    {
+        if (!phaseText.empty())
+            memory.chatHistory(chatID, "Assistent", phaseText);
+        phaseText.clear();
+        priorityReply = false;
+    }
     if (current)
     {
         terminal.finishMessage(*current);
@@ -459,9 +478,10 @@ auto onTool = [&](
                 return finished;
             };
 
+            auto selectedModel = request.model;
+            auto selectedLevel = request.cognition;
             std::string next = texto;
             bool workPending = true;
-            bool awaitingDirection = false;
             const std::vector<Attachment> noAttachments;
             const auto *attachments = &request.attachments;
             do
@@ -477,66 +497,39 @@ auto onTool = [&](
                     attachments = &noAttachments;
                 }
 
-                while (auto priority = orquestrador.takePriority(awaitingDirection))
+                while (auto priority = orquestrador.takePriority(role, thinking))
                 {
-                    awaitingDirection = false;
                     auto saved = memory.chatHistory(chatID, "User", priority->prompt);
                     if (!saved.success)
                         throw std::runtime_error(saved.error);
 
-                    const auto decision = orquestrador.classifyPriority(priority->prompt);
-                    if (decision.intent == PriorityIntent::Unclear)
+                    // A interface reenvia a seleção anterior mesmo após uma transferência.
+                    const bool changed = (!priority->model.empty() && priority->model != selectedModel) ||
+                                         (!priority->cognition.empty() && priority->cognition != selectedLevel);
+                    selectedModel = priority->model;
+                    selectedLevel = priority->cognition;
+                    const auto command = std::string_view(priority->prompt).substr(0, priority->prompt.find_first_of(" \t\r\n"));
+                    const bool switchModel = command == "/Coder" || command == "/think" || command == "/fast";
+                    if (changed || switchModel || command == "/audio" || command == "/enable" || command == "/disable")
                     {
-                        if (!orquestrador.stopToken().stop_requested())
+                        const auto model = changed && !selectedModel.empty() ? selectedModel : roleName();
+                        const auto level = changed && !selectedLevel.empty() ? selectedLevel :
+                                           chatModelRole(model) == role ? thinking : "off";
+                        auto [newRole, newLevel, newAudio, message] =
+                            orquestrador.selectModel({model, level, priority->prompt});
+                        if (!message.empty() || switchModel)
                         {
-                            terminal.setStatus("Tarefa pausada");
-                            const std::string clarification = "Pausei. Você quer que eu pare, responda a uma pergunta ou mude o rumo?";
-                            terminal.addMessage("IA", clarification);
-                            memory.chatHistory(chatID, "Assistent", clarification);
+                            role = newRole;
+                            thinking = newLevel;
                         }
-                        awaitingDirection = true;
-                        continue;
+                        audio = newAudio;
+                        priority->prompt = std::move(message);
+                        terminal.setAudioStatus(audio);
                     }
-                    if (decision.intent == PriorityIntent::Stop)
-                    {
-                        orquestrador.requestStop();
-                        throw Llama::Cancelled{};
-                    }
-                    if (decision.intent == PriorityIntent::Question)
-                    {
-                        terminal.setStatus("Respondendo à pergunta");
-                        try
-                        {
-                            runPhase([&] { return orquestrador.answerPriority(*priority, role, onChunk); });
-                        }
-                        catch (const std::exception &error)
-                        {
-                            finishOpenMessages();
-                            terminal.addMessage("Erro", std::string("Falha ao responder à pergunta: ") + error.what());
-                        }
-                        if (workPending && !orquestrador.stopRequested())
-                            orquestrador.resumeAfterQuestion();
-                        continue;
-                    }
-
-                    const auto model = !priority->model.empty() ? priority->model :
-                                       !decision.model.empty() ? decision.model : roleName();
-                    const auto selectedRole = chatModelRole(model);
-                    auto level = priority->cognition;
-                    if (level.empty())
-                    {
-                        level = selectedRole == role ? thinking : "off";
-                        if (!decision.cognition.empty() && selectedRole &&
-                            supportsThinkingLevel(getModel(*selectedRole).think_tags, decision.cognition))
-                            level = decision.cognition;
-                    }
-                    std::tie(role, thinking, audio, priority->prompt) =
-                        orquestrador.selectModel({model, level, priority->prompt});
-                    terminal.setAudioStatus(audio);
                     if (!priority->prompt.empty() || !priority->attachments.empty())
                     {
                         orquestrador.applyPriority(*priority);
-                        next.clear();
+                        priorityReply = true;
                         workPending = true;
                     }
                 }

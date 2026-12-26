@@ -33,6 +33,7 @@ public:
 
     void prepareContext(const Model &model, const Llama::json &schemas);
     std::string_view contextWarning() const { return warning; }
+    std::size_t contextUsagePercent() const { return capacity ? usedTokens() * 100 / capacity : 0; }
     void recoverOverflow(const Model &model, std::size_t serverContext);
     void recordUsage(const ChatResult &result);
     ToolResult compressContext(const Model &model, bool automatic = false);

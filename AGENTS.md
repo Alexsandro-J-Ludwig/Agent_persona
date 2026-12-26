@@ -7,3 +7,4 @@
 - Respeite os contratos existentes e a arquitetura do projeto. Se a tarefa exigir mudar algum contrato, explique ao usuário por que a mudança é necessária, quais partes ela afeta e alinhe a decisão com ele antes de editar.
 - Evite refatorações, renomeações, reorganizações e formatação em massa por conveniência. Se a correção exigir ampliar o escopo, explique por quê e peça autorização antes de ampliar.
 - Revise o diff antes de concluir e retire as mudanças desnecessárias que você mesmo fez. Preserve as alterações preexistentes do usuário.
+- Todas as ferramentas disponíveis ao modelo, inclusive as novas, devem compartilhar o orçamento de tokens da rodada ao enviar resultados ao histórico. Use o fluxo central de `ToolHistory`, preserve o resultado integral para a interface e mantenha o acesso aos trechos omitidos.

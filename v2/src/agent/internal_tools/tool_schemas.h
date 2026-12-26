@@ -3,6 +3,7 @@
 
 #include <json.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "src/agent/internal_tools/definitions.h"
@@ -170,14 +171,50 @@ namespace ToolSchemas
         init["minimum"] = 1;
         json ends = prop("integer", "Last line to replace, inclusive, at least init. 0 means EOF. Requires init.");
         ends["minimum"] = 0;
-        return makeTool("editFile",
-                        "Replace inclusive lines init..ends; ends=0 means EOF. Pass both, or omit both to replace the entire file. "
-                        "Passing only one is an error. Read first. "
+        auto tool = makeTool("editFile",
+                        "Read first. For a partial edit always send filePath, init, ends, newContent. "
+                        R"(Example for line 12: {"filePath":"src/a.cpp","init":12,"ends":12,"newContent":"return 0;"}.)"
+                        " Both lines are inclusive. Use ends=0 only to replace through EOF. "
+                        "Only for a full rewrite, send filePath and the entire newContent without either bound. "
                         "Review oldContent and newContent after saving. Editing does not compile or validate the file. "
                         "Use execDocker for builds and tests. File limit: 25 MiB.",
                         {{"filePath", workspaceFile()}, {"init", init}, {"ends", ends},
                          {"newContent", prop("string", "Replacement text up to 200000 bytes. Empty deletes the selection.")}},
                         {"filePath", "newContent"});
+        tool["function"]["parameters"]["dependentRequired"] = {{"init", {"ends"}}, {"ends", {"init"}}};
+        return tool;
+    }
+
+    inline void constrainEditFile(json &tools, std::string_view model)
+    {
+        // O parser XML do Qwen percorre as propriedades da raiz. Só os templates
+        // JSON abaixo aceitam uma união de objetos na gramática de argumentos.
+        if (model != "nemochonk-95b" && model != "gpt-oss-120b")
+            return;
+
+        for (auto &tool : tools)
+        {
+            auto &fn = tool.at("function");
+            if (fn.at("name") != "editFile")
+                continue;
+
+            // O llama.cpp ignora oneOf ao lado de properties. A referência mantém
+            // os campos visíveis no template e allOf gera filePath, init, ends, newContent.
+            auto &params = fn.at("parameters");
+            const auto fields = [](const std::string &a, const std::string &b) -> json
+            {
+                return {{"type", "object"}, {"required", {a, b}},
+                        {"properties", {{a, {{"$ref", "#/properties/" + a}}},
+                                        {b, {{"$ref", "#/properties/" + b}}}}}};
+            };
+            auto whole = fields("filePath", "newContent");
+            whole["additionalProperties"] = false;
+            json range = {{"type", "object"}, {"maxProperties", 4},
+                          {"allOf", {fields("filePath", "init"), fields("ends", "newContent")}}};
+            params["$defs"]["edit"]["oneOf"] = {range, whole};
+            params["$ref"] = "#/$defs/edit";
+            return;
+        }
     }
     inline json copyFile()
     {

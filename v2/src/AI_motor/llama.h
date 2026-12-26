@@ -65,7 +65,8 @@ public:
         const Model &model,
         const std::vector<json> &history,
         const std::string &prompt,
-        std::string_view thinking = "off");
+        std::string_view thinking = "off",
+        int reasoningBudget = -1);
 
     // Extrai conteúdo textual do formato nativo, tratando campos ausentes ou nulos.
     static std::string content(const json &response);

@@ -174,7 +174,9 @@ namespace
                                      args.dump(-1, ' ', false, Llama::json::error_handler_t::replace))
                                 .get();
 
-        if (result.success || result.error == "O compressor retornou uma resposta vazia.")
+        // Dividir o histórico não corrige uma saída vazia ou acima do orçamento.
+        if (result.success || result.error == "O compressor retornou uma resposta vazia." ||
+            result.error == "O resumo excedeu o orçamento disponível.")
             return result;
 
         // Se falhar (ex.: timeout/overflow) e ainda houver como dividir o lote, quebra ao meio.
@@ -448,21 +450,17 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
     const int level = usage() >= Config::urgentAt ? Config::urgentAt :
                       usage() >= Config::requireAt ? Config::requireAt :
                       usage() >= Config::warnAt ? Config::warnAt : 0;
-    if (!level)
+    // Emite uma única vez por faixa, sem interromper a tarefa nem repetir o aviso após falha.
+    warning.clear();
+    if (level > warningLevel)
     {
-        warning.clear();
-    }
-    else if (level > warningLevel)
-    {
-        warning = std::format("\n[Context {}%] Pause todas as atividades e realize a compressão do contexto antes de continuar. "
-                              "Call compressContext with {{}}.", usage());
-        if (level >= Config::requireAt)
-            warning += " A compressão é necessária agora.";
-        if (level >= Config::urgentAt)
-            warning += " O sistema executará a compressão automaticamente aos 95%.";
+        warning = std::format("\n[Context {}%] Aviso informativo. Continue a tarefa normalmente. "
+                              "Nenhuma ação necessária. Compressão automática aos {}%.", usage(), Config::automaticAt);
         Log::write("HISTORY", std::format("aviso={}%", level));
+        warningLevel = level;
     }
-    warningLevel = level;
+    else if (!level)
+        warningLevel = 0;
 }
 
 void HistoryManager::recoverOverflow(const Model &model, std::size_t serverContext)

@@ -11,9 +11,19 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
+#include "src/configs/agent/contextconfig.h"
 
 namespace ToolHistory
 {
+    inline std::size_t roundTokens(std::size_t usage)
+    {
+        if (usage >= Config::urgentAt) return 2048;
+        if (usage >= Config::requireAt) return 3072;
+        if (usage >= Config::warnAt) return 4096;
+        return 8192;
+    }
+
     inline std::size_t tokenBudget(std::string_view name)
     {
         if (name == "execDocker" || name == "searchFiles") return 2000;
@@ -21,6 +31,44 @@ namespace ToolHistory
         if (name == "editFile") return 2048;
         if (name == "listDirectory") return 1000;
         return 0;
+    }
+
+    struct Entry
+    {
+        std::string name, id, output, failure;
+        std::size_t allocated = 0;
+
+        std::size_t requested() const
+        {
+            const auto tokens = tokenBudget(name);
+            const auto bytes = output.size() + failure.size();
+            return tokens ? std::min(bytes, tokens * 7 / 2) : bytes;
+        }
+    };
+
+    // Toda ferramenta, inclusive sem teto individual, participa do mesmo orçamento.
+    inline void allocate(std::vector<Entry> &entries, std::size_t tokens)
+    {
+        std::size_t remaining = tokens * 7 / 2; // Mesma estimativa de bytes por token do HistoryManager.
+        while (remaining)
+        {
+            std::size_t shares = 0;
+            for (const auto &entry : entries)
+                if (entry.allocated < entry.requested())
+                    shares += entry.failure.empty() ? 1 : 2;
+            if (!shares)
+                break;
+
+            // Falhas recebem peso duplo. A sobra das respostas pequenas volta para o lote.
+            const auto share = std::max<std::size_t>(1, remaining / shares);
+            for (auto &entry : entries)
+            {
+                const auto quota = entry.failure.empty() ? share : 2 * share;
+                const auto take = std::min({remaining, quota, entry.requested() - entry.allocated});
+                entry.allocated += take;
+                remaining -= take;
+            }
+        }
     }
 
     inline std::string_view prefix(std::string_view text, std::size_t bytes)
@@ -36,7 +84,9 @@ namespace ToolHistory
     {
         if (text.size() <= bytes)
             return std::string(text);
-        const auto side = bytes > 64 ? (bytes - 64) / 2 : 0;
+        if (bytes <= 64)
+            return std::string(prefix(text, bytes));
+        const auto side = (bytes - 64) / 2;
         const auto head = prefix(text, side);
         auto tail = text.size() - side;
         while (tail < text.size() && (text[tail] & 0xc0) == 0x80)
@@ -167,17 +217,22 @@ namespace ToolHistory
     }
 
     // Limita só a cópia no histórico. O callback da interface recebe o ToolResult original.
-    inline std::string render(std::string_view name, const std::string &output, const std::string &failure)
+    inline std::string render(std::string_view name, const std::string &output, const std::string &failure,
+                              std::size_t limit = roundTokens(0) * 7 / 2)
     {
-        const auto tokens = tokenBudget(name);
-        const auto limit = tokens * 7 / 2; // Mesma estimativa de bytes por token do HistoryManager.
-        if (!limit || failure.size() + output.size() <= limit)
+        if (const auto tokens = tokenBudget(name))
+            limit = std::min(limit, tokens * 7 / 2);
+        if (!limit)
+            return {};
+        if (failure.size() + output.size() <= limit)
             return failure + output;
 
         if (failure.size() > limit / 4)
         {
             const auto full = failure + output;
-            const auto hint = preview(saveLog(name, full), limit / 4) + "\n";
+            const auto hint = saveLog(name, full) + "\n";
+            if (hint.size() + 64 > limit)
+                return preview(full, limit);
             return hint + preview(full, limit - hint.size());
         }
 
@@ -205,10 +260,16 @@ namespace ToolHistory
                 // Inclui cabeçalho, escapes JSON e status no orçamento.
                 for (auto bytes = available; bytes >= 128; bytes /= 2)
                 {
-                    if (!docker)
+                    if (docker)
+                        payload[key] = "[Context preview] " + hint + "\n" + preview(diagnostics, bytes / 4) +
+                                       preview(original, bytes / 2);
+                    else
+                    {
+                        payload["contextPreview"] = "Edit succeeded. Only this preview is shortened. "
+                            "Omission markers are not file content. Verify the saved file with readFile. " + hint;
+                        payload[key] = preview(original, bytes / 2);
                         payload["newContent"] = preview(updated, bytes / 2);
-                    payload[key] = "[Context preview] " + hint + "\n" + preview(diagnostics, bytes / 4) +
-                                   preview(original, bytes / 2);
+                    }
                     const auto result = payload.dump();
                     if (result.size() <= available)
                         return failure + result;

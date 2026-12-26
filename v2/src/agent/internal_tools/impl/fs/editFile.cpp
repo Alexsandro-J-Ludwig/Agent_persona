@@ -2,11 +2,11 @@
 #include "definitions.h"
 #include "fileEditRevision.hpp"
 
-#include <atomic>
+#include <cstdio>
+#include <random>
 #include <cstdint>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -32,8 +32,15 @@ namespace
         if (!in.is_open())
             throw std::runtime_error("Não foi possível abrir o arquivo");
 
-        return std::string((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+        const auto size = fs::file_size(target);
+        if (size > FileEditRevision::maxFileBytes)
+            throw std::runtime_error("Arquivo excede o limite de 25 MiB");
+
+        std::string content(size, '\0');
+        if (!in.read(content.data(), static_cast<std::streamsize>(size)) ||
+            in.peek() != std::char_traits<char>::eof() || in.bad())
+            throw std::runtime_error("Leitura incompleta ou arquivo alterado. Releia antes de editar.");
+        return content;
     }
 
     std::vector<std::string> splitLines(const std::string &content)
@@ -83,54 +90,60 @@ namespace
         return out;
     }
 
-    ToolResult writeAtomically(const fs::path &target, const std::string &data)
+    ToolResult writeAtomically(const fs::path &target, const std::string &data, const std::string &original)
     {
-        static std::atomic_uint64_t tempCounter{0};
-
         fs::path tempPath = target;
-        tempPath += std::format(".tmp_{}", tempCounter.fetch_add(1));
+        tempPath += std::format(".tmp_{:x}", std::random_device{}());
+#ifdef _WIN32
+        auto *out = _wfopen(tempPath.c_str(), L"wbx");
+#else
+        auto *out = std::fopen(tempPath.c_str(), "wbx");
+#endif
+        if (!out)
+            return {false, "", "Não foi possível criar arquivo temporário"};
 
+        struct Cleanup
         {
-            std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
-            if (!out.is_open())
-                return {false, "", "Não foi possível criar arquivo temporário"};
-
-            out.write(data.data(), static_cast<std::streamsize>(data.size()));
-            out.flush();
-
-            if (!out.good())
+            const fs::path &path;
+            bool active = true;
+            ~Cleanup()
             {
-                out.close();
                 std::error_code ec;
-                fs::remove(tempPath, ec);
-                return {false, "", "Falha ao gravar arquivo temporário"};
+                if (active)
+                    fs::remove(path, ec);
             }
-        }
+        } cleanup{tempPath};
+
+        std::error_code ec;
+#ifndef _WIN32
+        const auto permissions = fs::status(target, ec).permissions();
+        if (!ec)
+            fs::permissions(tempPath, permissions & fs::perms::all, ec);
+#endif
+        const bool written = !ec && std::fwrite(data.data(), 1, data.size(), out) == data.size();
+        if (std::fclose(out) != 0 || !written)
+            return {false, "", "Falha ao gravar arquivo temporário ou preservar permissões"};
+
+        if (readWholeFile(target) != original)
+            return {false, "", "Arquivo alterado durante a edição. Releia antes de tentar novamente."};
 
 #ifdef _WIN32
         if (!MoveFileExW(tempPath.c_str(), target.c_str(),
                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         {
             const DWORD error = GetLastError();
-            std::error_code ec;
-            fs::remove(tempPath, ec);
-
             return {false, "",
                     std::format("Falha ao substituir arquivo. Erro Windows {}: {}",
                                 error,
                                 std::system_category().message(static_cast<int>(error)))};
         }
 #else
-        std::error_code ec;
         fs::rename(tempPath, target, ec);
 
         if (ec)
-        {
-            fs::remove(tempPath, ec);
             return {false, "", "Falha ao substituir arquivo: " + ec.message()};
-        }
 #endif
-
+        cleanup.active = false;
         return {true, "", ""};
     }
 }
@@ -145,20 +158,30 @@ ToolResult InternalTools::editFile(const std::string &arguments)
             if (!args.contains(key))
                 return {false, "", std::string("Falta o argumento obrigatório: ") + key};
 
+        // Um nome de parâmetro incorreto não pode virar substituição integral.
+        for (const auto &[key, value] : args.items())
+            if (key != "filePath" && key != "newContent" && key != "init" && key != "ends")
+                return {false, "", "Parâmetro desconhecido em editFile: " + key};
+
         const std::string fileName = args["filePath"].get<std::string>();
         const std::string newContent = args["newContent"].get<std::string>();
 
-        if ((args.contains("init") && !args["init"].is_number_integer()) ||
-            (args.contains("ends") && !args["ends"].is_number_integer()))
+        if (fileName.find('\0') != std::string::npos || newContent.find('\0') != std::string::npos)
+            return {false, "", "filePath e newContent não podem conter bytes nulos"};
+
+        if (args.contains("init") != args.contains("ends"))
+            return {false, "", args.contains("init")
+                ? "editFile: falta ends. Para uma linha, use ends igual a init. Use ends=0 somente para substituir até o fim."
+                : "editFile: falta init. Informe a primeira linha (a partir de 1) junto com ends."};
+
+        const bool wholeFile = !args.contains("init");
+        if (!wholeFile && (!args["init"].is_number_integer() || !args["ends"].is_number_integer()))
             return {false, "", "init e ends devem ser inteiros"};
 
-        const auto startRaw = args.value("init", std::int64_t{1});
-     const auto endRaw = args.value("ends", std::int64_t{0});
-
-     if (startRaw < 1 || (args.contains("ends") && endRaw != 0 && (endRaw < 1 || endRaw < startRaw)))
-         return {false, "", "Intervalo inválido: init começa em 1 e ends deve ser >= init (ou 0 para o fim)"};
-
-        const size_t startLine = static_cast<size_t>(startRaw);
+        const auto startLine = args.value("init", std::int64_t{1});
+        const auto endLine = args.value("ends", std::int64_t{0});
+        if (startLine < 1 || (endLine != 0 && endLine < startLine))
+            return {false, "", "Intervalo inválido: init começa em 1 e ends deve ser >= init (ou 0 para o fim)"};
 
         if (newContent.size() > 200000)
             return {false, "", "Conteúdo excede o limite de 200000 bytes"};
@@ -186,44 +209,55 @@ ToolResult InternalTools::editFile(const std::string &arguments)
         const std::lock_guard lock(editMutex);
         const std::string content = readWholeFile(target);
 
-        if (content.size() > FileEditRevision::maxFileBytes)
-            return {false, "", "Arquivo excede o limite de 25 MiB"};
-
         if (content.find('\0') != std::string::npos)
             return {false, "", "Arquivos binários não podem ser editados"};
 
-        const std::string newline = detectNewline(content);
-        const auto linhas = splitLines(content);
-        const bool wholeFile = !args.contains("init") && !args.contains("ends");
-        const size_t endLine = args.contains("ends") ? static_cast<size_t>(endRaw) : linhas.size();
-
-        if (!wholeFile && (startLine > linhas.size() || endLine > linhas.size()))
-            return {false, "", std::format("Linha final inexistente. Total de linhas: {}", linhas.size())};
-
-        std::string previous = wholeFile ? content : std::string{};
-        if (!wholeFile)
-            for (size_t i = startLine - 1; i < endLine; ++i)
-            {
-                if (i > startLine - 1)
-                    previous += '\n';
-                previous += linhas[i];
-            }
-
-        std::string updated = newContent;
-        if (!wholeFile)
+        std::string previous, updated;
+        if (wholeFile)
         {
-            std::vector<std::string> novas(linhas.begin(), linhas.begin() + (startLine - 1));
-            const auto bloco = splitLines(newContent);
-            novas.insert(novas.end(), bloco.begin(), bloco.end());
-            novas.insert(novas.end(), linhas.begin() + endLine, linhas.end());
+            previous = content;
+            updated = newContent;
+        }
+        else
+        {
+            // Mesma numeração do readFile: a quebra final não cria uma linha extra.
+            std::size_t begin = 0, end = 0;
+            std::int64_t line = 0;
+            while (end < content.size())
+            {
+                if (++line == startLine)
+                    begin = end;
+                const auto lf = content.find('\n', end);
+                end = lf == std::string::npos ? content.size() : lf + 1;
+                if (line == endLine)
+                    break;
+            }
+            if (startLine > line || endLine > line)
+                return {false, "", std::format("Intervalo inexistente. Total de linhas: {}. Releia o arquivo.", line)};
 
-            const bool endsWithNewline =
-                !content.empty() && (content.back() == '\n' || content.back() == '\r');
-            updated = joinLines(novas, newline, endsWithNewline);
+            // Só normaliza as linhas substituídas. O restante permanece byte a byte.
+            const auto selected = content.substr(begin, end - begin);
+            previous.reserve(selected.size());
+            for (size_t i = 0; i < selected.size(); ++i)
+            {
+                if (selected[i] == '\r' && i + 1 < selected.size() && selected[i + 1] == '\n')
+                    continue;
+                previous += selected[i];
+            }
+            if (previous.ends_with('\n'))
+                previous.pop_back();
+            const auto newline = detectNewline(selected.find('\n') == std::string::npos ? content : selected);
+            const auto replacement = joinLines(splitLines(newContent), newline, selected.ends_with('\n'));
+            updated = content.substr(0, begin) + replacement + content.substr(end);
         }
 
+        if (updated.size() > FileEditRevision::maxFileBytes)
+            return {false, "", "A edição excederia o limite de 25 MiB"};
+
         const std::string result = json({{"oldContent", previous}, {"newContent", newContent}}).dump();
-        const auto write = writeAtomically(target, updated);
+        if (updated == content)
+            return {true, result, ""};
+        const auto write = writeAtomically(target, updated, content);
         if (!write.success)
             return write;
 

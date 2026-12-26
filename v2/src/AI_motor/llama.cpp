@@ -125,7 +125,7 @@ std::string Llama::decision(const std::string &prompt, std::size_t maxTokens, Mo
 }
 
 Llama::json Llama::chat(const Model &model, const std::vector<json> &messages,
-                        const std::string &prompt, std::string_view thinking)
+                        const std::string &prompt, std::string_view thinking, int reasoningBudget)
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name + " | streaming=não");
@@ -137,6 +137,8 @@ try
          {"content", prompt}});
 
     auto body = requestBody(model, requestMessages, false, thinking);
+    if (reasoningBudget >= 0 && thinking != "off")
+        body["reasoning_budget_tokens"] = reasoningBudget;
 
     auto response = post(*client, model, body.dump());
 

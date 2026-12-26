@@ -8,7 +8,8 @@
 #include "src/agent/internal_tools/internalTools.h"
 #include <tuple>
 #include <optional>
-#include <condition_variable>
+#include <deque>
+#include "coderBudget.h"
 #include "src/agent/orchestrator/speach/speach.h"
 #include "src/agent/tasks/taskManager.hpp"
 
@@ -19,15 +20,6 @@ struct RequestModel
     std::string model = "";
     std::string cognition = "";
     std::string prompt = "";
-};
-
-enum class PriorityIntent { Question, Correction, Stop, Unclear };
-
-struct PriorityDecision
-{
-    PriorityIntent intent;
-    std::string model;
-    std::string cognition;
 };
 
 class Orquestrador
@@ -41,12 +33,16 @@ private:
     TaskManager taskManager{tools};
 
     std::mutex pendingMutex;
-    std::condition_variable priorityReady;
     std::deque<Request> pending;
     std::stop_source stopSource;
     bool busy = false;
     bool stopping = false;
     std::string activePrompt;
+    std::optional<std::pair<ModelRole, std::string>> transferred;
+    int recoveries = 0;
+    bool manualCompressionFailed = false;
+    nlohmann::json executedTools = nlohmann::json::array();
+    CoderBudget coderBudget;
     std::size_t toolSuccesses = 0;
     std::size_t toolFailures = 0;
     std::vector<std::string> completedActions;
@@ -75,12 +71,8 @@ public:
     bool requestStop();
     bool stopRequested();
     std::stop_token stopToken();
-    std::optional<Request> takePriority(bool wait = false);
-    PriorityDecision classifyPriority(std::string_view prompt);
+    std::optional<Request> takePriority(ModelRole &role, std::string &thinking);
     void applyPriority(const Request &request);
-    void resumeAfterQuestion();
-    std::string answerPriority(const Request &request, ModelRole role,
-                               const Llama::StreamCallback &onChunk);
     void recordInterruption(const std::string &message);
     std::string stopSummary() const;
     bool isBusy();
