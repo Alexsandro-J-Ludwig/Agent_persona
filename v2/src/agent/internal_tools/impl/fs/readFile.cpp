@@ -1,5 +1,6 @@
 #include "internalTools.h"
 #include "definitions.h"
+#include "fileEditRevision.hpp"
 
 static bool looksBinary(const fs::path &p)
 {
@@ -23,9 +24,7 @@ ToolResult InternalTools::readFile(const std::string &arguments)
 
         const int init = args.value("init", 0);
         const int ends = args.value("ends", 0);
-
-        if ((args.contains("init") && init < 1) || (args.contains("ends") && ends < 1))
-            return {false, "", "Line numbers must be positive"};
+        const bool forEdit = args.value("forEdit", false);
 
         const int start = (init > 0) ? init : 1;
         const int end = (ends > 0) ? ends : std::numeric_limits<int>::max();
@@ -33,12 +32,17 @@ ToolResult InternalTools::readFile(const std::string &arguments)
         if (end < start)
             return {false, "", "Invalid line range"};
 
+        // Descartado, a partir de agora se o modelo não informar init e nem ends, retornara o arquivo inteiro
+        // if (forEdit && (init < 1 || ends < init ||
+        //                static_cast<std::size_t>(ends - init + 1) > FileEditRevision::maxRangeLines))
+        //     return {false, "", "Para gerar uma revisão, informe init e ends com um intervalo de até 300 linhas."};
+
         if (!fs::is_regular_file(filePath))
-            return {false, "", "FILE_NOT_FOUND: File not found"};
+            return {false, "", "File not found"};
 
         // Valida se existe
         if (!fs::exists(filePath))
-            return {false, "", "FILE_NOT_FOUND: File not found"};
+            return {false, "", "File not found"};
 
         // Valida se o arquivo é um código
         if (!Definitions::allowedExt.contains(filePath.extension().string()))
@@ -47,37 +51,63 @@ ToolResult InternalTools::readFile(const std::string &arguments)
         if (looksBinary(filePath))
             return {false, "", "Binary file, not readable as text"};
 
-        std::ifstream file(filePath, std::ios::binary);
+        if (forEdit && fs::file_size(filePath) > FileEditRevision::maxFileBytes)
+            return {false, "", "A revisão para edição exige um arquivo de até 10 MiB."};
+
+        std::ifstream file(filePath, forEdit ? std::ios::binary : std::ios::in);
         if (!file.is_open())
             return {false, "", "Could not open file"};
 
         std::string code;
+        std::string snapshot;
         std::string line;
         int currentLine = 1;
         int totalLines = 0;
+        bool truncated = false;
+        int nextInit = 0;
 
         // Le todo o arquivo informado no caminho
         while (std::getline(file, line))
         {
-            if (!file.eof() && line.ends_with('\r'))
-                line.pop_back();
+            if (forEdit)
+            {
+                snapshot += line;
+                if (!file.eof())
+                {
+                    snapshot += '\n';
+                    if (line.ends_with('\r'))
+                        line.pop_back();
+                }
+                if (snapshot.size() > FileEditRevision::maxFileBytes)
+                    return {false, "", "A revisão para edição exige um arquivo de até 10 MiB."};
+            }
 
             ++totalLines;
 
-            if (currentLine >= start && currentLine <= end)
+            if (currentLine >= start && currentLine <= end && !truncated)
             {
                 const std::string numberedLine = std::to_string(currentLine) + ": " + line + "\n";
-                code += numberedLine;
+                if (code.size() + numberedLine.size() > MAX_BYTES)
+                {
+                    truncated = true;
+                    nextInit = currentLine;
+                }
+                else
+                    code += numberedLine;
             }
 
             ++currentLine;
         }
 
-        if (file.bad())
-            return {false, "", "Could not read file"};
+        if (forEdit && (file.bad() || end > totalLines || truncated))
+            return {false, "", "Não foi possível ler todo o intervalo para editar. Confira as linhas ou selecione um trecho menor."};
 
         std::string header = "// total_lines=" + std::to_string(totalLines) +
-                             ", truncated=false, size_bytes=" + std::to_string(fs::file_size(filePath));
+                             ", truncated=" + (truncated ? "true" : "false");
+        if (truncated)
+            header += ", next_init=" + std::to_string(nextInit);
+        if (forEdit)
+            header += ", revision=" + FileEditRevision::make(snapshot, start, end);
         header += "\n";
 
         return {true, header + code, ""};
