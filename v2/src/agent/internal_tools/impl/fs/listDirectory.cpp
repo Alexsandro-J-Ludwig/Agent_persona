@@ -53,14 +53,40 @@ ToolResult InternalTools::listDirectory(const std::string &arguments)
         bool incomplete = false;
 
         // ====== NOMES RELATIVOS, PAGINAÇÃO E LIMITE EM BYTES ======
-        while (it != end)
+        const auto extension = args.value("extension", std::string{});
+        const auto order = args.value("order", std::string{});
+        if (!order.empty() && order != "name_asc" && order != "name_desc")
+            return {false, "", "INVALID_ARGUMENT: order deve ser name_asc ou name_desc."};
+        std::vector<fs::directory_entry> sorted;
+        if (!order.empty())
         {
+            for (; it != end; it.increment(ec))
+            {
+                if (ec) break;
+                sorted.push_back(*it);
+            }
+            incomplete = bool(ec);
+            std::sort(sorted.begin(), sorted.end(), [&](const auto &a, const auto &b) {
+                return order == "name_asc" ? a.path() < b.path() : a.path() > b.path();
+            });
+        }
+        std::size_t position = 0;
+        while (order.empty() ? it != end : position < sorted.size())
+        {
+            auto item = order.empty() ? *it : sorted[position++];
+            if (order.empty())
+            {
+                it.increment(ec);
+                if (ec) incomplete = true;
+            }
+            if (!extension.empty() && (item.path().extension() != fs::u8path(extension) || item.is_directory()))
+                continue;
             if (index >= static_cast<std::size_t>(offset))
             {
-                const auto utf8 = it->path().filename().u8string();
+                const auto utf8 = item.path().filename().u8string();
                 std::string entry(reinterpret_cast<const char *>(utf8.data()), utf8.size());
                 std::error_code typeError;
-                if (it->is_directory(typeError))
+                if (item.is_directory(typeError))
                     entry += '/';
                 entry += '\n';
 
@@ -76,12 +102,7 @@ ToolResult InternalTools::listDirectory(const std::string &arguments)
             }
 
             ++index;
-            it.increment(ec);
-            if (ec)
-            {
-                incomplete = true;
-                break;
-            }
+            if (incomplete && order.empty()) break;
         }
 
         const auto utf8Path = target.generic_u8string();

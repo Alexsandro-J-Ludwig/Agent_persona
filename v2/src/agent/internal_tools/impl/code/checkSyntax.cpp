@@ -473,6 +473,32 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
     {
         const auto args = json::parse(arguments);
 
+        if (args.value("inventory", false))
+        {
+            json inventory = json::object();
+            auto record = [&](const std::string &format, bool available, const std::string &dependency) {
+                inventory[format] = {{"available", available}, {"dependency", dependency}};
+            };
+            for (const auto &[format, names] : std::map<std::string, std::vector<std::string>>{
+                {"c", {"gcc","clang"}}, {"cpp", {"g++","clang++"}}, {"java", {"javac"}},
+                {"rs", {"rustc"}}, {"cs", {"csc","mcs"}}, {"go", {"gofmt"}},
+                {"lua", {"luac","luac5.4","luac5.3"}}, {"php", {"php"}}, {"md", {"markdownlint-cli2"}}})
+                record(format, !findExecutable(names).empty(), names.front());
+            record("json", true, "built-in");
+            const auto python = findExecutable({"python3","python"});
+            const auto pythonOk = !python.empty() && runProcess(python, {"-c","pass"}).exitCode == 0;
+            for (const auto *format : {"py","xml","ini","csv"}) record(format, pythonOk, "Python 3");
+            record("yaml/yml", pythonOk && runProcess(python, {"-c","import yaml"}).exitCode == 0, "Python 3 + PyYAML");
+            record("toml", pythonOk && runProcess(python, {"-c","try: import tomllib\nexcept ImportError: import tomli"}).exitCode == 0, "Python 3 + tomllib/tomli");
+            const auto node = findExecutable({"node","nodejs"});
+            record("js/mjs/cjs", !node.empty(), "Node.js");
+            for (const auto &[format, package] : std::map<std::string,std::string>{{"css","css-tree"},{"html","html-validate"},{"ts/jsx/tsx","typescript"}})
+            {
+                const std::string script = "const p=require('path');require.resolve(process.argv[1],{paths:[process.cwd(),process.argv[2],p.dirname(process.execPath),p.resolve(p.dirname(process.execPath),'../lib'),p.join(process.env.APPDATA||'','npm')]})";
+                record(format, !node.empty() && runProcess(node, {"-e", script, package, Definitions::ensure_workspace().string()}).exitCode == 0, "Node.js + " + package);
+            }
+            return {true, inventory.dump(), ""};
+        }
         if (!args.is_object() || !args.contains("filePath") || !args["filePath"].is_string())
             return {false, "", "Argumentos inválidos. Informe filePath como string."};
 
@@ -490,7 +516,7 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
             return {false, "", "O arquivo está fora da workspace."};
 
         if (!fs::is_regular_file(file))
-            return {false, "", "Arquivo inexistente ou não é um arquivo regular: " + rel.string()};
+            return {false, "",  "FILE_NOT_FOUND: Arquivo inexistente ou não é um arquivo regular: " + rel.string()};
 
         const std::string extension = normalizeExtension(file);
 
@@ -547,7 +573,7 @@ ToolResult InternalTools::checkSyntax(const std::string &arguments)
             {"stderr", result.error},
             {"truncated", result.truncated}};
 
-        return {success, report.dump(2), success ? "" : std::string("status: ") + status};
+        return {success, report.dump(2), success ? "" : (std::string_view(status) == "tool_unavailable" ? "DEPENDENCY_MISSING: " + result.error : std::string("status: ") + status)};
     }
     catch (const json::exception &e)
     {

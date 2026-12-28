@@ -73,6 +73,10 @@ ToolResult InternalTools::searchFiles(const std::string &arguments)
     try
     {
         const auto args = json::parse(arguments);
+        const int offset = args.value("offset", 0);
+        const auto extension = args.value("extension", std::string{});
+        if (offset < 0 || (!args.contains("path") && (args.contains("offset") || args.contains("extension"))))
+            return {false, "", "INVALID_ARGUMENT: filtros e offset exigem path e offset >= 0."};
         if (args.contains("path"))
         {
             const auto pathText = args.at("path").get<std::string>();
@@ -85,15 +89,16 @@ ToolResult InternalTools::searchFiles(const std::string &arguments)
                 return {false, "", "Diretório de pesquisa inacessível ou inexistente."};
 
             const auto needle = fs::u8path(term).wstring();
-            const auto deadline = std::chrono::steady_clock::now() + TIME_BUDGET;
+            auto deadline = std::chrono::steady_clock::now() + TIME_BUDGET;
             std::vector<fs::path> pending{root};
             std::string output;
             std::size_t count = 0;
+            std::size_t visited = 0;
             bool truncated = false;
             bool incomplete = false;
             while (!pending.empty() && !truncated)
             {
-                if (std::chrono::steady_clock::now() >= deadline)
+                if (visited > static_cast<std::size_t>(offset) && std::chrono::steady_clock::now() >= deadline)
                 {
                     truncated = true;
                     break;
@@ -109,19 +114,23 @@ ToolResult InternalTools::searchFiles(const std::string &arguments)
                 }
                 while (it != end)
                 {
-                    if (std::chrono::steady_clock::now() >= deadline)
+                    if (visited > static_cast<std::size_t>(offset) && std::chrono::steady_clock::now() >= deadline)
                     {
                         truncated = true;
                         break;
                     }
+                    if (visited == static_cast<std::size_t>(offset) && offset != 0)
+                        deadline = std::chrono::steady_clock::now() + TIME_BUDGET;
                     const auto entry = *it;
                     const auto filename = entry.path().filename();
                     const auto utf8 = filename.u8string();
                     const std::string name(reinterpret_cast<const char *>(utf8.data()), utf8.size());
-                    if (containsInsensitive(filename.wstring(), needle))
+                    if (visited++ >= static_cast<std::size_t>(offset) && containsInsensitive(filename.wstring(), needle) &&
+                        (extension.empty() || (filename.extension() == fs::u8path(extension) && entry.is_regular_file())))
                     {
                         if (count == MAX_RESULTS)
                         {
+                            --visited;
                             truncated = true;
                             break;
                         }
@@ -149,7 +158,7 @@ ToolResult InternalTools::searchFiles(const std::string &arguments)
             }
             return {true, "results=" + std::to_string(count) +
                               " truncated=" + (truncated ? "true" : "false") +
-                              " incomplete=" + (incomplete ? "true" : "false") + "\n" + output, ""};
+                              (truncated ? " next_offset=" + std::to_string(visited) : "") + " incomplete=" + (incomplete ? "true" : "false") + "\n" + output, ""};
         }
     }
     catch (const std::exception &e)

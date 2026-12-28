@@ -25,24 +25,24 @@ A proposta é combinar modelos com papéis diferentes em uma mesma conversa: um 
 
 ## 🧭 Recursos
 
-| Recurso | Descrição |
-| --- | --- |
-| **Modelos especializados** | Roteamento entre Agent, Coder e Think, com opção de thinking conforme a tarefa. |
-| **Ferramentas** | Operações de arquivos, código, busca web, cálculo, fatos e áudio. |
-| **Ágora** | Debate entre participantes com defesa, oposição, pesquisa, filosofia e julgamento. [Conheça a Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md). |
-| **Memória persistente** | Fatos, conversas e mensagens armazenados em SQLite no workspace do agente. |
-| **Streaming** | Apresentação progressiva das respostas e acompanhamento das chamadas de ferramentas. |
-| **Terminal interativo** | Interface com FTXUI e renderização de conteúdo Markdown. |
-| **Local ou remoto** | Conexão à API local ou a um servidor remoto com Cloudflare Access. |
-| **Configuração em C++** | Modelos e instruções em bibliotecas dinâmicas recompiláveis separadamente. |
+| Recurso                    | Descrição                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Modelos especializados** | Roteamento entre Agent, Coder e Think, com opção de thinking conforme a tarefa.                                                                              |
+| **Ferramentas**            | Operações de arquivos, código, busca web, cálculo, fatos e áudio.                                                                                            |
+| **Ágora**                  | Debate entre participantes com defesa, oposição, pesquisa, filosofia e julgamento. [Conheça a Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md). |
+| **Memória persistente**    | Fatos, conversas e mensagens armazenados em SQLite no workspace do agente.                                                                                   |
+| **Streaming**              | Apresentação progressiva das respostas e acompanhamento das chamadas de ferramentas.                                                                         |
+| **Terminal interativo**    | Interface com FTXUI e renderização de conteúdo Markdown.                                                                                                     |
+| **Local ou remoto**        | Conexão à API local ou a um servidor remoto com Cloudflare Access.                                                                                           |
+| **Configuração em C++**    | Modelos e instruções em bibliotecas dinâmicas recompiláveis separadamente.                                                                                   |
 
 ### Três papéis, uma conversa
 
-| Papel | Responsabilidade | Modelo configurado atualmente |
-| --- | --- | --- |
-| **Agent** | Conversas e tarefas gerais | `qwen3.5-9b:LATEST` |
-| **Coder** | Implementação, depuração e revisão de código | `qwen4-35b-a3b:LATEST` |
-| **Think** | Análise e raciocínio mais complexo | `qwen3-next-80b-a3b-thinking:LATEST` |
+| Papel     | Responsabilidade                             | Modelo configurado atualmente        |
+| --------- | -------------------------------------------- | ------------------------------------ |
+| **Agent** | Conversas e tarefas gerais                   | `qwen3.5-9b:LATEST`                  |
+| **Coder** | Implementação, depuração e revisão de código | `qwen4-35b-a3b:LATEST`               |
+| **Think** | Análise e raciocínio mais complexo           | `qwen3-next-80b-a3b-thinking:LATEST` |
 
 Esses nomes são configurações do cliente, não modelos incluídos no repositório. Eles devem corresponder aos aliases disponíveis na API do servidor. A troca de modelo continua a mesma conversa; não representa uma consulta independente ou uma revisão automática.
 
@@ -76,17 +76,17 @@ No servidor remoto, o Compose organiza llama.cpp, SearXNG e Cloudflare Tunnel em
 
 ## 🛠️ Tecnologias
 
-| Tecnologia | Papel no projeto |
-| --- | --- |
-| **C++20 + CMake** | Aplicação, organização e compilação. |
-| **llama.cpp** | Servidor de inferência e API compatível com OpenAI. |
-| **FTXUI** | Interface interativa no terminal. |
-| **SQLite** | Persistência de fatos e conversas. |
-| **cpp-httplib + OpenSSL** | Comunicação HTTP e HTTPS. |
-| **nlohmann/json** | Tratamento de dados JSON na comunicação e ferramentas. |
-| **MD4C + fmt** | Processamento de Markdown e formatação. |
-| **Docker + Cloudflare Tunnel** | Serviços e acesso remoto. |
-| **SearXNG** | Serviço de pesquisa web. |
+| Tecnologia                        | Papel no projeto                                            |
+| --------------------------------- | ----------------------------------------------------------- |
+| **C++20 + CMake**                 | Aplicação, organização e compilação.                        |
+| **llama.cpp**                     | Servidor de inferência e API compatível com OpenAI.         |
+| **FTXUI**                         | Interface interativa no terminal.                           |
+| **SQLite**                        | Persistência de fatos e conversas.                          |
+| **cpp-httplib + OpenSSL**         | Comunicação HTTP e HTTPS.                                   |
+| **nlohmann/json**                 | Tratamento de dados JSON na comunicação e ferramentas.      |
+| **MD4C + fmt**                    | Processamento de Markdown e formatação.                     |
+| **Docker + Cloudflare Tunnel**    | Serviços e acesso remoto.                                   |
+| **SearXNG**                       | Serviço de pesquisa web.                                    |
 | **Piper, PortAudio e libsndfile** | Componentes de voz e áudio; dependem da configuração local. |
 
 ## 🚀 Começar
@@ -100,18 +100,18 @@ Com o ambiente C++ configurado, a compilação a partir da raiz do repositório 
 
 ```powershell
 cmake -S v2 -B v2/build-ninja -G Ninja
-cmake --build v2/build-ninja -j 4
+cmake --build v2/build-ninja -j <num_threads>
 ```
 
 O guia de uso explica as dependências, o diretório de execução, as bibliotecas dinâmicas e a configuração de conexão.
 
 ## 📚 Documentação
 
-| Guia | O que você encontra |
-| --- | --- |
-| [Servidor remoto com Docker](docs/docker-remoto.md) | Serviços, variáveis, presets dos modelos, Cloudflare e diagnóstico. |
-| [Compilação e uso](docs/compilacao-e-uso.md) | Dependências, build, execução, comandos, workspace e atualização das DLLs. |
-| [Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md) | Participantes, funcionamento, pesquisa e acompanhamento do debate. |
+| Guia                                                           | O que você encontra                                                        |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Servidor remoto com Docker](docs/docker-remoto.md)            | Serviços, variáveis, presets dos modelos, Cloudflare e diagnóstico.        |
+| [Compilação e uso](docs/compilacao-e-uso.md)                   | Dependências, build, execução, comandos, workspace e atualização das DLLs. |
+| [Ágora](v2/src/agent/internal_tools/impl/meta/agora/README.md) | Participantes, funcionamento, pesquisa e acompanhamento do debate.         |
 
 ## 🗂️ Organização do repositório
 

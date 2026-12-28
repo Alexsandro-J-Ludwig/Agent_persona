@@ -1,4 +1,5 @@
 #include "internalTools.h"
+#include <format>
 
 ToolResult InternalTools::calculator(const std::string &arguments)
 {
@@ -28,7 +29,7 @@ ToolResult InternalTools::calculator(const std::string &arguments)
         else
             return {false, "", "Operação não suportada."};
 
-        return {true, std::to_string(result), ""};
+        return {true, std::format("{}", result), ""};
     }
     catch (const json::exception &error)
     {

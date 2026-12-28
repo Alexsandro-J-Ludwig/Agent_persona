@@ -266,7 +266,8 @@ namespace ToolHistory
                     else
                     {
                         payload["contextPreview"] = "Edit succeeded. Only this preview is shortened. "
-                            "Omission markers are not file content. Verify the saved file with readFile. " + hint;
+                            "Omission markers are not file content. If verification is needed, use readFile "
+                            "with both init and ends around only the changed lines in the saved file. " + hint;
                         payload[key] = preview(original, bytes / 2);
                         payload["newContent"] = preview(updated, bytes / 2);
                     }

@@ -34,11 +34,11 @@ ToolResult InternalTools::readFile(const std::string &arguments)
             return {false, "", "Invalid line range"};
 
         if (!fs::is_regular_file(filePath))
-            return {false, "", "File not found"};
+            return {false, "", "FILE_NOT_FOUND: File not found"};
 
         // Valida se existe
         if (!fs::exists(filePath))
-            return {false, "", "File not found"};
+            return {false, "", "FILE_NOT_FOUND: File not found"};
 
         // Valida se o arquivo é um código
         if (!Definitions::allowedExt.contains(filePath.extension().string()))
@@ -77,7 +77,7 @@ ToolResult InternalTools::readFile(const std::string &arguments)
             return {false, "", "Could not read file"};
 
         std::string header = "// total_lines=" + std::to_string(totalLines) +
-                             ", truncated=false";
+                             ", truncated=false, size_bytes=" + std::to_string(fs::file_size(filePath));
         header += "\n";
 
         return {true, header + code, ""};

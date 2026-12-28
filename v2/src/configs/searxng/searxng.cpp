@@ -13,7 +13,7 @@ Searxng::Searxng()
 }
 
 std::optional<Searxng::json> Searxng::tryGet(
-    httplib::Client &client, const std::string &query, const char *origem)
+    httplib::Client &client, const std::string &query, const char *origem, const httplib::Params &filters)
 {
     httplib::Params params = {
         {"q", query},
@@ -22,6 +22,11 @@ std::optional<Searxng::json> Searxng::tryGet(
         {"safesearch", "1"},
     };
 
+    for (const auto &[key, value] : filters)
+    {
+        params.erase(key);
+        params.emplace(key, value);
+    }
     httplib::Headers headers = {
         {"User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"},
@@ -54,15 +59,15 @@ std::optional<Searxng::json> Searxng::tryGet(
     return data;
 }
 
-Searxng::json Searxng::search(const std::string &query, int maxResults)
+Searxng::json Searxng::search(const std::string &query, int maxResults, const httplib::Params &filters)
 {
     std::optional<json> data;
 
     if (remote)
-        data = tryGet(*remote, query, "remoto");
+        data = tryGet(*remote, query, "remoto", filters);
 
     if (!data)
-        data = tryGet(*local, query, "local");
+        data = tryGet(*local, query, "local", filters);
 
     if (!data)
         throw std::runtime_error("Nenhuma fonte do SearXNG respondeu");

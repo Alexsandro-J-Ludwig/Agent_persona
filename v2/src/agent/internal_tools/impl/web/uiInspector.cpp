@@ -32,6 +32,8 @@ namespace fs = std::filesystem;
 namespace
 {
     std::mutex g_cdp_spawn_mutex;
+    std::mutex inspection_tabs_mutex;
+    std::set<std::string> inspection_tabs;
 
     std::string fetch_ws_debugger_url(int port, std::string &err)
     {
@@ -39,6 +41,7 @@ namespace
         cli.set_connection_timeout(1, 500000);
         cli.set_read_timeout(3, 0);
 
+        std::lock_guard lock(inspection_tabs_mutex);
         auto res = cli.Get("/json/list");
         if (!res || res->status != 200)
         {
@@ -55,12 +58,10 @@ namespace
 
         for (const auto &item : arr)
         {
-            if (item.contains("type") && item["type"] == "page" && item.contains("webSocketDebuggerUrl"))
+            if (item.contains("type") && item["type"] == "page" && item.contains("webSocketDebuggerUrl") && !inspection_tabs.contains(item.value("id", "")))
                 return item["webSocketDebuggerUrl"].get<std::string>();
         }
 
-        if (arr[0].contains("webSocketDebuggerUrl"))
-            return arr[0]["webSocketDebuggerUrl"].get<std::string>();
 
         err = "webSocketDebuggerUrl ausente no payload CDP";
         return {};
@@ -328,6 +329,33 @@ ToolResult UiInspector::inspect(const UiInspectRequest &req)
         return result;
     }
 
+    struct InspectionTab
+    {
+        httplib::Client client;
+        std::string id;
+        explicit InspectionTab(int port) : client("127.0.0.1", port) {}
+        ~InspectionTab()
+        {
+            if (id.empty()) return;
+            std::lock_guard lock(inspection_tabs_mutex);
+            client.Get("/json/close/" + id);
+            inspection_tabs.erase(id);
+        }
+    } tab(port);
+    if (!req.url.empty())
+    {
+        std::lock_guard lock(inspection_tabs_mutex);
+        auto created = tab.client.Put("/json/new?about:blank");
+        if (!created || created->status != 200)
+            return {false, "", "Falha ao abrir aba isolada para inspeção."};
+        auto page = nlohmann::json::parse(created->body, nullptr, false);
+        if (!page.is_object() || !page.contains("id") || !page.contains("webSocketDebuggerUrl"))
+            return {false, "", "Resposta inválida ao abrir aba de inspeção."};
+        tab.id = page.at("id").get<std::string>();
+        inspection_tabs.insert(tab.id);
+        ws_url = page.at("webSocketDebuggerUrl").get<std::string>();
+    }
+
     WsTarget target;
     if (!parse_ws_url(ws_url, target))
     {
@@ -423,21 +451,37 @@ ToolResult UiInspector::inspect(const UiInspectRequest &req)
             }
             else if (act.type == "set_files")
             {
+                nlohmann::json result = {{"action", "set_files"}, {"selector", act.selector}, {"ok", false}};
+                if (act.files.empty() || act.selector.empty())
+                {
+                    result["error"] = act.files.empty() ? "Informe files com pelo menos um caminho absoluto." : "Informe selector para o campo de arquivo.";
+                    action_results.push_back(result);
+                    continue;
+                }
                 auto doc = cdp.call("DOM.getDocument", {{"depth", 1}});
-                int root_id = doc["result"]["root"].value("nodeId", 0);
-                auto q = cdp.call("DOM.querySelector", {{"nodeId", root_id}, {"selector", act.selector}});
-                int node_id = q["result"].value("nodeId", 0);
-
-                if (node_id > 0 && !act.files.empty())
+                if (!doc.contains("error"))
                 {
-                    cdp.call("DOM.setFileInputFiles", {{"nodeId", node_id},
-                                                       {"files", act.files}});
-                    action_results.push_back({{"action", "set_files"}, {"selector", act.selector}, {"ok", true}, {"count", act.files.size()}});
+                    int root_id = doc.at("result").at("root").at("nodeId");
+                    doc = cdp.call("DOM.querySelector", {{"nodeId", root_id}, {"selector", act.selector}});
                 }
-                else
+                if (!doc.contains("error"))
                 {
-                    action_results.push_back({{"action", "set_files"}, {"selector", act.selector}, {"ok", false}, {"error", "input file nao encontrado ou lista vazia"}});
+                    int node_id = doc.at("result").at("nodeId");
+                    if (node_id == 0)
+                        result["error"] = "Nenhum elemento corresponde ao seletor.";
+                    else
+                    {
+                        doc = cdp.call("DOM.setFileInputFiles", {{"nodeId", node_id}, {"files", act.files}});
+                        if (!doc.contains("error"))
+                        {
+                            result["ok"] = true;
+                            result["count"] = act.files.size();
+                        }
+                    }
                 }
+                if (doc.contains("error"))
+                    result["error"] = doc.at("error").at("message");
+                action_results.push_back(result);
             }
             else if (act.type == "scroll")
             {
@@ -517,8 +561,6 @@ ToolResult InternalTools::inspectUI(const std::string &arguments)
     req.screenshot = parsed.value("screenshot", false);
     req.debug_port = parsed.value("debug_port", 9222);
 
-    if (req.url.empty())
-        return ToolResult{false, {}, "Invalid arguments: parametro 'url' obrigatorio em inspectUI"};
 
     if (parsed.contains("selectors") && parsed["selectors"].is_array())
     {

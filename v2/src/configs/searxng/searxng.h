@@ -15,7 +15,7 @@ public:
     Searxng();
 
     // Retorna [{title, url, content}, ...]
-    json search(const std::string &query, int maxResults = 10);
+    json search(const std::string &query, int maxResults = 10, const httplib::Params &filters = {});
 
 private:
     std::unique_ptr<httplib::Client> remote; // nullptr se não houver credenciais
@@ -23,7 +23,7 @@ private:
 
     static std::optional<json> tryGet(httplib::Client &client,
                                       const std::string &query,
-                                      const char *origem);
+                                      const char *origem, const httplib::Params &filters);
 };
 
 #endif

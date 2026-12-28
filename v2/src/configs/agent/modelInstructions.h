@@ -85,6 +85,7 @@ Execution workflow:
 - Verify before claiming completion. Inspect a failure before retrying; never loop on identical arguments. If blocked, report the blocker and pending work.
 
 Files:
+- A successful writeFile or editFile confirms the save. Review the returned oldContent and newContent for edits. If you need to check the saved text, use readFile with both init and ends around only the lines in question, using their positions after the change. Do not routinely reread the whole file.
 - Tools run on the host/workspace in runtime context, even with remote inference. Try a supplied path before claiming it is inaccessible.
 - Use known paths directly; searchFiles matches names, not content.
 - Read before editing. In editFile always pass both init and ends (omit both only to replace the whole file), review the result and refresh line numbers.

@@ -3,6 +3,8 @@
 
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-page.h>
+#include <poppler/cpp/poppler-page-renderer.h>
+#include "src/agent/internal_tools/impl/code/compilerProcess.h"
 
 #include <filesystem>
 #include <memory>
@@ -25,6 +27,10 @@ ToolResult InternalTools::readPDF(const std::string &arguments)
         const std::string path =
             args.at("path").get<std::string>();
 
+        const bool ocr = args.value("ocr", false);
+        const auto language = args.value("language", std::string("eng"));
+        if (ocr && (language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+") != std::string::npos))
+            return {false, "", "INVALID_ARGUMENT: idioma OCR inválido."};
         const int startPage = args.value("startPage", 1);
         const int endPage = args.value("endPage", 0);
 
@@ -40,7 +46,7 @@ ToolResult InternalTools::readPDF(const std::string &arguments)
         if (!fs::exists(filePath) ||
             !fs::is_regular_file(filePath))
         {
-            return {false, "", "Arquivo não encontrado."};
+            return {false, "", "FILE_NOT_FOUND: Arquivo não encontrado."};
         }
 
         // Aplicar aqui a mesma política de acesso
@@ -127,10 +133,28 @@ ToolResult InternalTools::readPDF(const std::string &arguments)
 
             const auto utf8 = page->text().to_utf8();
 
-            const std::string text(
+            std::string text(
                 utf8.begin(),
                 utf8.end());
 
+            if (ocr && text.find_first_not_of(" \t\r\n\f") == std::string::npos)
+            {
+                const auto executable = CompilerProcess::find({"tesseract"});
+                if (executable.empty()) return {false, output, "DEPENDENCY_MISSING: tesseract"};
+                const auto rect = page->page_rect();
+                const double pixelsPerPoint = std::min({200.0 / 72.0, 4000.0 / std::max(1.0, rect.width()), 4000.0 / std::max(1.0, rect.height())});
+                const auto image = poppler::page_renderer{}.render_page(page.get(), pixelsPerPoint * 72, pixelsPerPoint * 72);
+                const auto dir = fs::temp_directory_path() / boost::filesystem::unique_path("agent-ocr-%%%%-%%%%-%%%%").string();
+                if (!fs::create_directory(dir)) return {false, output, "Falha ao criar diretório de OCR."};
+                struct Cleanup { fs::path dir; ~Cleanup() { std::error_code ec; fs::remove_all(dir, ec); } } cleanup{dir};
+                const auto png = dir / "page.png";
+                if (!image.is_valid() || !image.save(png.string(), "png"))
+                    return {false, output, "Falha ao renderizar página para OCR."};
+                auto recognized = CompilerProcess::run(executable, {png.string(), "stdout", "-l", language});
+                if (!recognized.executed || recognized.exitCode != 0 || recognized.truncated || recognized.timedOut)
+                    return {false, output, "OCR_FAILED: " + recognized.error};
+                text = recognized.output;
+            }
             const bool hasText =
                 text.find_first_not_of(" \t\r\n\f") != std::string::npos;
 

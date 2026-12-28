@@ -1,4 +1,3 @@
-
 #include "internalTools.h"
 #include "definitions.h"
 
@@ -22,6 +21,13 @@ namespace
                !relative.is_absolute() &&
                *relative.begin() != "..";
     }
+
+    bool hasNullByte(const fs::path &path)
+    {
+        return path.native().find(
+                   fs::path::string_type(1, fs::path::value_type{})) !=
+               fs::path::string_type::npos;
+    }
 }
 
 ToolResult InternalTools::copyFile(const std::string &arguments)
@@ -39,22 +45,16 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
         if (sourceName.empty() || destinationName.empty())
             return {false, "", "Origem e destino são obrigatórios"};
 
-        const fs::path sourceInput(sourceName);
-        if (!fs::exists(sourceInput))
-            return {false, "", "Origem não encontrada: " + sourceInput.string()};
+        const fs::path rawSource(sourceName);
+        if (hasNullByte(rawSource))
+            return {false, "", "Caminho de origem inválido"};
 
         const fs::path destinationRelative(destinationName);
         if (destinationRelative.empty() ||
-            destinationRelative.filename().empty())
+            destinationRelative.filename().empty() ||
+            hasNullByte(destinationRelative))
         {
             return {false, "", "Destino inválido"};
-        }
-
-        if (sourceInput.native().find(
-                fs::path::string_type(1, fs::path::value_type{})) !=
-            fs::path::string_type::npos)
-        {
-            return {false, "", "Caminho de origem inválido"};
         }
 
         // O destino obrigatoriamente deve ser relativo ao workspace.
@@ -71,22 +71,37 @@ ToolResult InternalTools::copyFile(const std::string &arguments)
                 return {false, "", "Destino fora do workspace"};
         }
 
-        // Resolve a origem.
+        // Resolve o workspace antes de normalizar origem e destino.
+        const fs::path workspace =
+            fs::canonical(Definitions::ensure_workspace());
 
-        if (fs::is_symlink(fs::symlink_status(sourceInput)))
+        // Caminhos relativos de origem são resolvidos contra o workspace (não contra o CWD).
+        const fs::path sourceCandidate =
+            rawSource.is_relative()
+                ? (workspace / rawSource).lexically_normal()
+                : rawSource;
+
+        std::error_code statusError;
+        const fs::file_status rawStatus = fs::symlink_status(sourceCandidate, statusError);
+        if (statusError || rawStatus.type() == fs::file_type::not_found)
+        {
+            return {
+                false,
+                "",
+                "FILE_NOT_FOUND: Origem não encontrada: " +
+                    fs::absolute(sourceCandidate).string()};
+        }
+
+        if (fs::is_symlink(rawStatus))
             return {false, "", "A origem não pode ser um link simbólico"};
 
-        const fs::path source = fs::canonical(sourceInput);
+        const fs::path source = fs::canonical(sourceCandidate);
 
         const bool isDirectory = fs::is_directory(source);
         const bool isFile = fs::is_regular_file(source);
 
         if (!isDirectory && !isFile)
             return {false, "", "A origem não é um arquivo ou diretório válido"};
-
-        // Resolve o workspace.
-        const fs::path workspace =
-            fs::canonical(Definitions::ensure_workspace());
 
         const fs::path destination =
             (workspace / destinationRelative).lexically_normal();

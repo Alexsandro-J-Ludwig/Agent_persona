@@ -133,13 +133,13 @@ std::future<ToolResult> InternalTools::execute(
             continue;
 
         if (tool.caller != caller)
-            return readyResult({false, "", "Ferramenta não autorizada"});
+            return readyResult({false, "", "UNAUTHORIZED: Ferramenta não autorizada"});
 
         if (caller == ToolCaller::Model && !isToolActive(name))
             return readyResult({false, "",
                                 Config::Properties::expose_all_tools
-                                    ? "Tool unavailable or explicitly disabled."
-                                    : "Tool not enabled. Call listToolGroup to enable its group first."});
+                                    ? "TOOL_DISABLED: Tool unavailable or explicitly disabled."
+                                    : "TOOL_DISABLED: Tool not enabled. Call listToolGroup to enable its group first."});
 
         return std::async(
             std::launch::async,
@@ -147,24 +147,31 @@ std::future<ToolResult> InternalTools::execute(
              args = arguments, toolName = std::string(tool.name), caller]() -> ToolResult
             {
                 if (caller == ToolCaller::Model && llama.stopRequested())
-                    return {false, "", "Ferramenta interrompida antes de executar."};
+                    return {false, "", "CANCELLED: Ferramenta interrompida antes de executar."};
 
                 ToolResult result = (this->*handler)(args);
 
                 if (!result.success && isArgumentError(result.error))
                 {
-                    result.error = "Invalid arguments for '" + toolName +
+                    result.error = "INVALID_ARGUMENT: Invalid arguments for '" + toolName +
                                    "'. Expected parameters: " + parametersOf(toolName) +
                                    ". Details: " + result.error;
                 }
 
+                if (!result.success && caller == ToolCaller::Model)
+                {
+                    const auto colon = result.error.find(':');
+                    const auto prefix = result.error.substr(0, colon);
+                    if (colon == std::string::npos || prefix.empty() || prefix.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_") != std::string::npos)
+                        result.error = "TOOL_FAILED: " + result.error;
+                }
                 if (caller == ToolCaller::System)
                     Log::write("TOOLS", toolName + (result.success ? " | sucesso" : " | erro: " + result.error));
                 return result;
             });
     }
 
-    return readyResult({false, "", "Ferramenta não encontrada"});
+    return readyResult({false, "", "UNKNOWN_TOOL: Ferramenta não encontrada"});
 }
 
 std::string InternalTools::parametersOf(const std::string &toolName) const

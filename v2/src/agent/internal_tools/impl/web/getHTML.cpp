@@ -126,7 +126,7 @@ namespace
         }
     }
 
-    std::string extractHtml(const std::string &body, const std::string &url, const std::string &contentType)
+    std::string extractHtml(const std::string &body, const std::string &url, const std::string &contentType, bool mainOnly)
     {
         if (body.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::runtime_error("Página excede o tamanho suportado pelo parser HTML.");
@@ -148,7 +148,23 @@ namespace
         if (!doc)
             throw std::runtime_error("Não foi possível interpretar a página HTML.");
         std::string output;
-        extractNodes(xmlDocGetRootElement(doc.get()), output, url);
+        xmlNode *root = xmlDocGetRootElement(doc.get());
+        if (mainOnly)
+        {
+            auto findSection = [](auto &&self, xmlNode *node, const char *tag) -> xmlNode * {
+                for (; node; node = node->next)
+                {
+                    if (node->type == XML_ELEMENT_NODE && xmlStrEqual(node->name, BAD_CAST tag))
+                        return node;
+                    if (auto *found = self(self, node->children, tag)) return found;
+                }
+                return nullptr;
+            };
+            auto *section = findSection(findSection, root, "main");
+            if (!section) section = findSection(findSection, root, "article");
+            if (section) root = section->children;
+        }
+        extractNodes(root, output, url);
         if (output.find_first_not_of(" \t\r\n") == std::string::npos)
             throw std::runtime_error("Nenhum texto extraível. A página pode depender de JavaScript; considere inspectUI.");
         return output;
@@ -223,7 +239,7 @@ ToolResult InternalTools::getHTML(const std::string &arguments)
             const bool isPdf = contentType.find("application/pdf") != std::string::npos ||
                                response->body.starts_with("%PDF-");
             const auto content = isPdf ? extractPdf(response->body, startPage, endPage)
-                                       : extractHtml(response->body, url, contentType);
+                                       : extractHtml(response->body, url, contentType, args.value("mainOnly", false));
             return {true, std::format("URL: {}\nFORMATO: {}\n\n{}", url, isPdf ? "PDF" : "HTML", content), ""};
         }
         return {false, "", "Limite de redirecionamentos excedido."};
