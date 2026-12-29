@@ -154,7 +154,6 @@ namespace AgentSandboxDocker
 
 ToolResult InternalTools::initDocker(const std::string & /*arguments*/)
 {
-    return {false, "", "Ferramenta desabilidata"};
     const auto r = AgentSandboxDocker::init_docker();
     nlohmann::json payload = {
         {"ok", r.ok},

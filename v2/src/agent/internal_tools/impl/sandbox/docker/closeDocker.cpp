@@ -133,7 +133,6 @@ namespace AgentSandboxDocker
 
 ToolResult InternalTools::closeDocker(const std::string & /*arguments*/)
 {
-    return {false, "", "Ferramenta desabilitada"};
     const auto r = AgentSandboxDocker::close_docker();
     nlohmann::json payload = {
         {"ok", r.ok},
