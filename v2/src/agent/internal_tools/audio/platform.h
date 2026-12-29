@@ -120,7 +120,7 @@ namespace platform
                 // cmd.exe /D /S /C "comando"
                 std::wstring commandLine =
                     L"\"" + cmdPath +
-                    L"\" /D /S /C \"\"" +
+                    L"\" /D /S /C \"" +
                     wideCmd + L"\"";
 
                 STARTUPINFOW startup{};
