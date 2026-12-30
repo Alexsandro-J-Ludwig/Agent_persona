@@ -47,11 +47,7 @@ public:
         display.finishResearch(id);
     }
 
-    void appendToolResult(const std::string &name, bool success,
-                          const std::string &output, const std::string &error) override
-    {
-        display.appendToolResult(name, success, output, error);
-    }
+    void updateTool(const ToolUpdate &update) override { display.updateTool(update); }
 
     void finishToolGroup() override { display.finishToolGroup(); }
     void setStatus(const std::string &status) override { display.setStatus(status); }

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace ChatTitle
 {
@@ -54,6 +55,66 @@ namespace ChatTitle
         };
         return std::ranges::find(generic, key) != std::end(generic);
     }
+
+    // Só a primeira linha pode ser metadado. Libera o texto assim que
+    // o prefixo deixa de coincidir, inclusive quando a tag vem em fragmentos.
+    class Stream
+    {
+        std::string pending;
+        bool checking = true;
+
+    public:
+        std::string title;
+
+        std::string push(const std::string &chunk)
+        {
+            if (!checking)
+                return chunk;
+
+            constexpr std::string_view open = "<TITLE>";
+            constexpr std::string_view close = "</TITLE>";
+            pending += chunk;
+            const auto start = pending.find_first_not_of(" \t\r\n");
+            if (start == std::string::npos)
+                return {};
+
+            const std::string_view text = std::string_view(pending).substr(start);
+            if (open.starts_with(text))
+                return {};
+            if (!text.starts_with(open))
+                return release();
+
+            const auto end = text.find(close, open.size());
+            if (end == std::string_view::npos)
+            {
+                if (text.size() > maxBytes + open.size() + close.size() ||
+                    text.find_first_of("\r\n") != std::string_view::npos)
+                    return release();
+                return {};
+            }
+
+            if (text.find_first_of("\r\n") < end)
+                return release();
+            const auto candidate = compact(text.substr(open.size(), end - open.size()));
+            if (candidate.size() <= maxBytes && !isProvisional(candidate))
+                title = candidate;
+            pending.erase(0, start + end + close.size());
+            return release();
+        }
+
+        std::string finish()
+        {
+            // Uma rodada que só chamou ferramentas ainda não trouxe texto.
+            return std::exchange(pending, {});
+        }
+
+    private:
+        std::string release()
+        {
+            checking = false;
+            return std::exchange(pending, {});
+        }
+    };
 
     inline std::string fallback(std::string_view subject)
     {

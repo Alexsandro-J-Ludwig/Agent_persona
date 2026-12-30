@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <json.hpp>
+#include "src/chat/toolUpdate.hpp"
 #include "src/chat/chatRequest.hpp"
 
 using MessageId = std::uint64_t;
@@ -31,8 +32,7 @@ public:
     virtual void finishResearch(MessageId id) = 0;
 
     // Tools
-    virtual void appendToolResult(const std::string &name, bool success, const std::string &output,
-                                  const std::string &error) = 0;
+    virtual void updateTool(const ToolUpdate &update) = 0;
     virtual void finishToolGroup() = 0;
 
     // Estado

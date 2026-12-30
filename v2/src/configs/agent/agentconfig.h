@@ -32,15 +32,15 @@ namespace Config
 
     std::string getSystemPrompt(
         ModelRole role,
-        std::string_view thinking) const
+        std::string_view) const
     {
       if (role == ModelRole::Agent)
-        return loadInstruction(thinking != "off" ? Instruction::AgentThinking : Instruction::Agent);
+        return loadInstruction(Instruction::Agent);
 
       if (role == ModelRole::Coder)
         return loadInstruction(Instruction::Coder);
 
-      return loadInstruction(thinking != "off" ? Instruction::ThinkDeep : Instruction::Think);
+      return loadInstruction(Instruction::Think);
     }
   };
 

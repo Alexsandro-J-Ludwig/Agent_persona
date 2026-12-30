@@ -59,7 +59,7 @@ public:
     MemoryResult saveSummary(int32_t chatID, const std::string &summary);
     MemoryResult setChatTitle(int32_t chatID, const std::string &title);
 
-    // Gera o título via InternalTools e grava; nunca falha (usa fallback)
+    // Salva o título de um chat provisório ou usa o assunto como fallback.
     MemoryResult generateChatTitle(int32_t chatID, const std::string &firstMessage);
 
 private:

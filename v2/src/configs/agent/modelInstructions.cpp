@@ -14,10 +14,10 @@ extern "C" INSTRUCTION_EXPORT const char *getInstructionExport(Config::Instructi
     switch (instruction)
     {
     case Instruction::Agent: return agent;
-    case Instruction::AgentThinking: return agentThinking;
+    case Instruction::AgentThinking: return agent;
     case Instruction::Coder: return coder;
     case Instruction::Think: return think;
-    case Instruction::ThinkDeep: return thinkDeep;
+    case Instruction::ThinkDeep: return think;
     case Instruction::Evidence: return evidence;
     case Instruction::Tools: return tools;
     case Instruction::Delivery: return delivery;

@@ -7,7 +7,8 @@
 #include <utility>
 
 void TaskManager::toolCalling(const nlohmann::json &toolCalls,
-                              const OnToolResult &onResult)
+                              const OnToolResult &onResult,
+                              const std::function<void(const std::string &, const std::string &)> &onStart)
 {
     std::vector<PendingTool> pending;
     pending.reserve(toolCalls.size());
@@ -31,6 +32,8 @@ void TaskManager::toolCalling(const nlohmann::json &toolCalls,
             }
 
             Log::write("TOOLS", "Chamada: " + name + " | id=" + call.value("id", std::string{}));
+            if (onStart)
+                onStart(name, call.value("id", std::string{}));
             pending.push_back({name, call.value("id", std::string{}), tools.execute(ToolCaller::Model, name, args)});
         }
         catch (const std::exception &e)

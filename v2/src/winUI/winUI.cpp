@@ -440,10 +440,10 @@ void WinUiView::finishResearch(MessageId id)
     finishMessage(id);
 }
 
-void WinUiView::appendToolResult(const std::string &name, bool success,
-                                 const std::string &output, const std::string &error)
+void WinUiView::updateTool(const ToolUpdate &update)
 {
-    eval(eventScript({"appendToolResult", name, success, output, error}));
+    eval(eventScript({"updateTool", update.id, update.name, update.status, update.path,
+                      update.chunk, update.finished, update.output, update.error}));
 }
 
 void WinUiView::finishToolGroup()

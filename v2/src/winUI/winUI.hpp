@@ -23,8 +23,7 @@ public:
     void appendResearchChunk(MessageId id, const std::string &chunk) override;
     void finishResearch(MessageId id) override;
 
-    void appendToolResult(const std::string &name, bool success,
-                          const std::string &output, const std::string &error) override;
+    void updateTool(const ToolUpdate &update) override;
     void finishToolGroup() override;
 
     void setStatus(const std::string &status) override;

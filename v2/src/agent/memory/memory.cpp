@@ -201,12 +201,6 @@ MemoryResult Memory::generateChatTitle(int32_t chatID, const std::string &subjec
             return {chatID, true, "", ""};
     }
 
-    if (tools)
-    {
-        const auto generated = tools->execute(ToolCaller::System, "generate_title", subject).get();
-        if (generated.success)
-            return setChatTitle(chatID, generated.output);
-    }
     return setChatTitle(chatID, ChatTitle::fallback(subject));
 }
 

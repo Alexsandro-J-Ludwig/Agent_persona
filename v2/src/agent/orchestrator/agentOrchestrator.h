@@ -37,9 +37,7 @@ private:
     std::stop_source stopSource;
     bool busy = false;
     bool stopping = false;
-    std::string activePrompt;
     std::optional<std::pair<ModelRole, std::string>> transferred;
-    int recoveries = 0;
     bool manualCompressionFailed = false;
     nlohmann::json executedTools = nlohmann::json::array();
     CoderBudget coderBudget;
@@ -62,7 +60,8 @@ public:
         Llama::StreamCallback onChunk,
         Llama::ThinkCallback thinkChunk,
         ToolCallback onTool = {},
-        const std::vector<Attachment> &attachments = {});
+        const std::vector<Attachment> &attachments = {},
+        Llama::ToolProgress progress = {});
 
     std::tuple<ModelRole, std::string, bool, std::string> selectModel(
         const RequestModel &request);

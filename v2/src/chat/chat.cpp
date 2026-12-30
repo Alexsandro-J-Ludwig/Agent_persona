@@ -1,4 +1,5 @@
 #include "chat.h"
+#include "chatTitle.hpp"
 #include "src/logging/logger.h"
 
 #include <exception>
@@ -97,6 +98,7 @@ void Chat::sendMessage(const Request &request)
        bool timerStarted = false;
        std::string phaseText;
        bool priorityReply = false;
+       ChatTitle::Stream titleStream;
 
 std::optional<MessageId> current;
 std::optional<MessageId> thinkCurrent;
@@ -322,6 +324,9 @@ auto processOutput = [&](const std::string &chunk)
 
 auto flushOutput = [&]()
 {
+    const auto pending = titleStream.finish();
+    phaseText += pending;
+    processOutput(pending);
     if (!streamBuffer.empty())
     {
         if (insideResearch)
@@ -372,8 +377,9 @@ auto finishOpenMessages = [&]()
 
 auto onChunk = [&](const std::string &chunk)
 {
-    phaseText += chunk;
-    processOutput(chunk);
+    const auto visible = titleStream.push(chunk);
+    phaseText += visible;
+    processOutput(visible);
 };
 
 auto onThink = [&](const std::string &chunk)
@@ -396,9 +402,7 @@ auto onThink = [&](const std::string &chunk)
     terminal.appendChunk(*thinkCurrent, chunk);
 };
 
-auto onTool = [&](
-    const std::string &name,
-    const ToolResult &result)
+auto onTool = [&](const ToolUpdate &update)
 {
     flushOutput();
     // A resposta à dúvida pode vir junto da próxima ferramenta, antes do relatório final.
@@ -421,11 +425,7 @@ auto onTool = [&](
         thinkCurrent.reset();
     }
 
-    terminal.appendToolResult(
-        name,
-        result.success,
-        result.output,
-        result.error);
+    terminal.updateTool(update);
 };
 
         try
@@ -464,7 +464,9 @@ auto onTool = [&](
                 try
                 {
                     auto response = respond();
-                    phaseText = std::move(response);
+                    ChatTitle::Stream finalText;
+                    phaseText = finalText.push(response);
+                    phaseText += finalText.finish();
                 }
                 catch (const std::exception &)
                 {
@@ -491,7 +493,7 @@ auto onTool = [&](
                     terminal.setStatus(std::string(roleName()) + " | Thinking: " + thinking);
                     workPending = !runPhase([&]
                     {
-                        return orquestrador.run(next, role, thinking, audio, onChunk, onThink, onTool, *attachments);
+                        return orquestrador.run(next, role, thinking, audio, onChunk, onThink, {}, *attachments, onTool);
                     });
                     next.clear();
                     attachments = &noAttachments;
@@ -538,7 +540,7 @@ auto onTool = [&](
             const auto &titlePrompt = texto.find_first_not_of(" \t\r\n") == std::string::npos && !request.attachments.empty()
                 ? request.attachments.front().name
                 : texto;
-            const auto title = memory.generateChatTitle(chatID, titlePrompt);
+            const auto title = memory.generateChatTitle(chatID, titleStream.title.empty() ? titlePrompt : titleStream.title);
             if (!title.success)
                 Log::write("SYSTEM", "Falha ao salvar título do chat. " + title.error);
 

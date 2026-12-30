@@ -210,7 +210,7 @@ inline constexpr const char *js = R"Javascript(
         message.entry.classList.remove('streaming');
     }
 
-    function appendToolResult(name, success, output, error) {
+    function updateTool(id, name, status, path, chunk, finished, output, error) {
         if (!toolGroup) {
             const entry = document.createElement('details');
             const label = document.createElement('summary');
@@ -218,30 +218,54 @@ inline constexpr const char *js = R"Javascript(
             label.className = 'message-label';
             label.textContent = 'Ferramentas';
             entry.appendChild(label);
-            toolGroup = { entry, label, count: 0 };
+            entry.open = true;
+            toolGroup = { entry, label, tools: new Map() };
             appendToChat(entry);
         }
 
-        const result = document.createElement('section');
-        const title = document.createElement('h3');
-        const content = document.createElement('div');
-        title.textContent = name + (success ? ' [OK]' : ' [ERRO]');
-        content.className = 'message-text';
+        let tool = toolGroup.tools.get(id);
+        if (!tool) {
+            const result = document.createElement('section');
+            const title = document.createElement('h3');
+            const file = document.createElement('div');
+            const preview = document.createElement('pre');
+            const content = document.createElement('div');
+            content.className = 'message-text';
+            preview.style.whiteSpace = 'pre-wrap';
+            result.append(title, file, preview, content);
+            toolGroup.entry.appendChild(result);
+            tool = { title, file, preview, content };
+            toolGroup.tools.set(id, tool);
+            toolGroup.label.textContent = 'Ferramentas (' + toolGroup.tools.size + ')';
+        }
+        tool.name = name;
+        tool.title.textContent = name + ' [' + status + ']';
+        tool.finished = finished;
+        if (path)
+            tool.file.textContent = path;
+        if (chunk)
+            tool.preview.append(document.createTextNode(chunk));
+        if (!finished) {
+            scrollToEnd();
+            return;
+        }
+        const { content } = tool;
+        const success = status === 'OK';
         content.textContent = [
             output && 'Saída\n' + output,
             error && (success ? 'Aviso\n' : 'Erro\n') + error,
             success && !output && 'Sem saída retornada.'
         ].filter(Boolean).join('\n\n');
-        result.append(title, content);
         if (content.textContent)
             scheduleMarkdown({ content, source: content.textContent });
-        toolGroup.entry.appendChild(result);
-        toolGroup.label.textContent = 'Ferramentas (' + ++toolGroup.count + ')';
         scrollToEnd();
     }
 
     function finishToolGroup() {
         if (toolGroup) {
+            for (const tool of toolGroup.tools.values())
+                if (!tool.finished)
+                    tool.title.textContent = tool.name + ' [Interrompida]';
             toolGroup.entry.classList.remove('streaming');
             toolGroup = null;
         }
@@ -289,7 +313,7 @@ inline constexpr const char *js = R"Javascript(
     }
 
     const handlers = new Map(Object.entries({
-        addMessage, appendChunk, finishMessage, appendToolResult, finishToolGroup,
+        addMessage, appendChunk, finishMessage, updateTool, finishToolGroup,
         setStatus: text => { chatStatus.textContent = text; },
         setAudioStatus, startThinking, stopThinking, showSpeechPhrase
     }));

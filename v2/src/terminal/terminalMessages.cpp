@@ -109,6 +109,28 @@ Element TerminalDisplay::renderMessage(MessageId id, bool thinking, bool showRol
         if (it == messages.end())
             return text("");
 
+        if (it->role == "Tools")
+        {
+            Elements entries;
+            for (const auto &tool : it->tools)
+            {
+                entries.push_back(text(tool.name + " [" + tool.status + "]") | bold);
+                if (!tool.path.empty())
+                    entries.push_back(text(tool.path));
+                for (std::size_t start = 0; start < tool.preview.size();)
+                {
+                    const auto end = tool.preview.find('\n', start);
+                    entries.push_back(text(tool.preview.substr(start, end - start)));
+                    if (end == std::string::npos)
+                        break;
+                    start = end + 1;
+                }
+                if (tool.finished)
+                    entries.push_back(terminal_markdown::render(tool.result.document()));
+            }
+            return vbox(std::move(entries));
+        }
+
         auto content = terminal_markdown::render(
             it->markdown.document());
 
@@ -171,7 +193,7 @@ void TerminalDisplay::attachMessage(const Component &messageList, MessageId id)
 
         if (isTools)
         {
-            auto expanded = std::make_shared<bool>(false);
+            auto expanded = std::make_shared<bool>(true);
             CheckboxOption option;
             option.transform = [this, id, expanded](EntryState state)
             {

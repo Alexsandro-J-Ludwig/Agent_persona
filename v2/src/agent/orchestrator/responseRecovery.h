@@ -3,29 +3,10 @@
 
 #include <json.hpp>
 #include <algorithm>
-#include <stdexcept>
 #include <string>
 
 namespace ResponseRecovery
 {
-    inline constexpr int maxRecoveries = 2;
-
-    inline nlohmann::json parseDecision(const std::string &text)
-    {
-        auto result = nlohmann::json::parse(text);
-        if (!result.is_object() || !result.contains("reprocess") ||
-            !result["reprocess"].is_boolean() || !result.contains("reason") ||
-            !result["reason"].is_string() || result.size() != 2 ||
-            result["reason"].get_ref<const std::string &>().size() > 1000)
-            throw std::invalid_argument("Expected JSON with a boolean reprocess and a reason string of at most 1000 bytes.");
-        return result;
-    }
-
-    inline bool canRecover(int used, bool toolsAllowed)
-    {
-        return toolsAllowed && used < maxRecoveries;
-    }
-
     inline nlohmann::json summarizeArguments(const nlohmann::json &arguments)
     {
         auto value = arguments.is_string()

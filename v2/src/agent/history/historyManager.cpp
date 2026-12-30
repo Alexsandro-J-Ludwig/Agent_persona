@@ -230,16 +230,13 @@ namespace
 #else
         constexpr const char *os = "Linux";
 #endif
-        const auto workspace = std::filesystem::absolute(
-                                   Definitions::get_workspace_path())
-                                   .lexically_normal()
-                                   .generic_u8string();
         return std::format(
-            "\n[RUNTIME CONTEXT]\nHost operating system: {}\nWorkspace: {}\n"
+            "\n[RUNTIME CONTEXT]\nHost operating system: {}\n"
+            "The application appends runtime updates to the conversation. Use the latest date, workspace and audio mode.\n"
             "Tools execute on this host; a remote inference server does not change their filesystem.\n"
             "Absolute external paths are supported by filesystem_read. Workspace restrictions belong to write/build/run operations.\n"
             "Do not invent a different workspace or deny access without attempting the relevant read tool.\n",
-            os, std::string(reinterpret_cast<const char *>(workspace.data()), workspace.size()));
+            os);
     }
 }
 
@@ -250,6 +247,7 @@ void HistoryManager::createHistory(
 
     history.clear();
     activeModel.clear();
+    lastRuntimeState.clear();
     currentRequestStart = 1;
 
     history.push_back({{"role", "system"},
@@ -262,36 +260,26 @@ void HistoryManager::alterSystemHistory(
     if (history.empty())
         return;
 
-    const auto hoje = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
-
-    history[0]["content"] =
-        properties.getSystemPrompt(role, thinking, toolsEnabled) +
-        runtimeContext() +
-        std::format("\n[CURRENT DATE UTC] {:%Y-%m-%d}", hoje);
+    history[0]["content"] = properties.getSystemPrompt(role, thinking, toolsEnabled) + runtimeContext();
 }
 
 void HistoryManager::audioIsActive(bool audio)
 {
-    const std::string field = "Audio mode:";
-    const std::string value = std::format("Audio mode: {}", audio);
+    const auto hoje = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+    const auto workspace = std::filesystem::absolute(Definitions::get_workspace_path())
+                               .lexically_normal().generic_u8string();
+    const auto state = std::format(
+        "[RUNTIME UPDATE]\n[CURRENT DATE UTC] {:%Y-%m-%d}\nWorkspace: {}\nAudio mode: {}",
+        hoje, std::string(reinterpret_cast<const char *>(workspace.data()), workspace.size()), audio);
+    if (state == lastRuntimeState)
+        return;
 
-    std::string &content = history[0]["content"].get_ref<std::string &>();
-
-    const auto pos = content.find(field);
-
-    if (pos != std::string::npos)
-    {
-        const auto end = content.find('\n', pos);
-
-        content.replace(
-            pos,
-            end == std::string::npos ? std::string::npos : end - pos,
-            value);
-    }
+    auto &last = history.back();
+    if (last.at("role") == "user" && last.at("content").is_string())
+        last["content"].get_ref<std::string &>() += "\n\n" + state;
     else
-    {
-        content += "\n" + value;
-    }
+        addHistory("user", state);
+    lastRuntimeState = state;
 }
 
 std::size_t HistoryManager::contextBytes() const
@@ -359,11 +347,60 @@ void HistoryManager::addUserMessage(const Request &request)
 
 void HistoryManager::restoreHistory(std::vector<Llama::json> messages)
 {
+    // A interface recebe todas as mensagens. Limita só a cópia que volta ao modelo.
+    constexpr std::size_t tokenLimit = 16000;
+    constexpr std::size_t maxBytes = tokenLimit * 7;
+    std::size_t first = messages.size();
+    std::size_t bytes = 0;
+    while (first > 0 && bytes < maxBytes)
+        bytes += messageBytes(messages[--first]) + 1;
+
+    std::string text;
+    text.reserve(std::min(bytes, maxBytes));
+    for (std::size_t i = first; i < messages.size(); ++i)
+    {
+        const auto &content = messages[i].at("content").get_ref<const std::string &>();
+        auto start = i == first && bytes > maxBytes ? bytes - maxBytes : 0;
+        while (start < content.size() && (static_cast<unsigned char>(content[start]) & 0xC0) == 0x80)
+            ++start;
+        text.append(content, start, std::string::npos);
+        text += '\n';
+    }
+
+    const auto retained = Llama::recentTextBytes(text, tokenLimit);
+    std::size_t remaining = retained;
+    std::size_t begin = messages.size();
+    while (begin > first)
+    {
+        const auto size = messageBytes(messages[begin - 1]) + 1;
+        if (size > remaining)
+            break;
+        remaining -= size;
+        --begin;
+    }
+    if (begin > 0 && begin < messages.size() && messages[begin].at("role") == "assistant")
+    {
+        // Mantém turnos completos sempre que houver uma pergunta na janela.
+        while (begin < messages.size() && messages[begin].at("role") == "assistant")
+            ++begin;
+    }
+    if (begin == messages.size() && begin > 0)
+    {
+        // Uma única resposta pode ser maior que toda a janela.
+        auto &content = messages[--begin]["content"].get_ref<std::string &>();
+        const auto keep = std::min(content.size(), retained ? retained - 1 : 0);
+        auto start = content.size() - keep;
+        while (start < content.size() && (static_cast<unsigned char>(content[start]) & 0xC0) == 0x80)
+            ++start;
+        content.erase(0, start);
+    }
+    messages.erase(messages.begin(), messages.begin() + begin);
     if (!messages.empty())
         messages.insert(messages.begin(), Llama::json{{"role", "system"}, {"content", ""}});
 
     history.swap(messages);
     activeModel.clear();
+    lastRuntimeState.clear();
     currentRequestStart = 1;
 }
 
@@ -597,6 +634,7 @@ ToolResult HistoryManager::compressContext(const Model &model, bool automatic)
     const std::size_t unseenCount = history.size() > seenMessages ? (history.size() - seenMessages) : 0;
     seenMessages = compressed.size() > unseenCount ? (compressed.size() - unseenCount) : 1;
     history.swap(compressed);
+    lastRuntimeState.clear();
     currentRequestStart = nextRequestStart;
     warningLevel = 0;
     warning.clear();

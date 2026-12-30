@@ -1,4 +1,5 @@
 #include "agentOrchestrator.h"
+#include "src/chat/chatTitle.hpp"
 #include "toolHistoryOutput.h"
 #include "src/agent/internal_tools/tool_schemas.h"
 #include <stdexcept>
@@ -70,7 +71,6 @@ bool Orquestrador::submit(const Request &request)
     }
     stopSource = std::stop_source{};
     stopping = false;
-    activePrompt.clear();
     transferred.reset();
     toolSuccesses = 0;
     toolFailures = 0;
@@ -142,8 +142,6 @@ void Orquestrador::applyPriority(const Request &request)
         "Keep pending steps when adding new ones. Use recorded results and do not redo completed work. "
         "If stuck in a loop, change approach.\n\n" + request.prompt;
     manager.addUserMessage(direction);
-    if (!request.prompt.empty())
-        activePrompt += "\n\n" + request.prompt;
 }
 
 ChatResult Orquestrador::streamWithContextRecovery(
@@ -240,7 +238,8 @@ std::string Orquestrador::run(
     Llama::StreamCallback onChunk,
     Llama::ThinkCallback thinkChunk,
     ToolCallback onTool,
-    const std::vector<Attachment> &attachments)
+    const std::vector<Attachment> &attachments,
+    Llama::ToolProgress progress)
 {
     const auto token = stopToken();
     const auto checkStop = [&]
@@ -257,11 +256,9 @@ std::string Orquestrador::run(
     {
         manager.stripOldThinking();
         manager.beginRequest();
-        recoveries = 0;
         manualCompressionFailed = false;
         executedTools.clear();
         coderBudget = CoderBudget{};
-        activePrompt = prompt;
         manager.addUserMessage({prompt, attachments});
     }
     checkStop();
@@ -286,8 +283,9 @@ std::string Orquestrador::run(
     }
 
     ChatResult response;
+    ChatTitle::Stream spokenTitle;
     // Uma mensagem durante a execução continua a tarefa e seu orçamento de rodadas.
-    for (int round = static_cast<int>(executedTools.size()) + recoveries;; round++)
+    for (int round = static_cast<int>(executedTools.size());; round++)
     {
         checkStop();
         const Model &model = getModel(role);
@@ -325,7 +323,7 @@ std::string Orquestrador::run(
             if (onChunk)
                 onChunk(chunk);
             if (audio)
-                speech.feed(chunk);
+                speech.feed(spokenTitle.push(chunk));
         };
 
         auto onModelThink = [&](const std::string &chunk)
@@ -345,7 +343,7 @@ std::string Orquestrador::run(
                 auto result = streamWithContextRecovery(model, [&](const std::vector<Llama::json> &messages)
                 {
                     return llama.chatStream(model, messages, onModelChunk, onModelThink, effort, activeTools,
-                                            reasoningBudget, manager.contextWarning());
+                                            reasoningBudget, manager.contextWarning(), progress);
                 }, roundText);
                 checkStop();
                 return result;
@@ -359,7 +357,10 @@ std::string Orquestrador::run(
         response = stream(thinking, adaptive ? budget : -1);
 
         if (audio)
+        {
+            speech.feed(spokenTitle.finish());
             speech.flush();
+        }
 
         // Rodada inválida: vazia ou com tool call vazada como texto.
         const bool leaked =
@@ -389,58 +390,6 @@ std::string Orquestrador::run(
         if (response.toolCalls.empty())
         {
             checkStop();
-            if (ResponseRecovery::canRecover(recoveries, toolsAllowed) && !response.response.empty())
-            {
-                try
-                {
-                    const auto verification = tools.execute(
-                                                       ToolCaller::System, "verifyResponse",
-                                                       nlohmann::json{{"role", model.role}, {"request", activePrompt},
-                                                                      {"response", response.response},
-                                                                      {"executed_tools", executedTools}}
-                                                           .dump())
-                                                  .get();
-                    checkStop();
-                    if (!verification.success)
-                        std::cerr << "[RECOVERY] verification failed: " << verification.error << '\n';
-                    else
-                    {
-                        const auto decision =
-                            ResponseRecovery::parseDecision(verification.output);
-                        if (decision.at("reprocess").get<bool>())
-                        {
-                            ++recoveries;
-                            std::cerr << "[RECOVERY] retry=" << recoveries
-                                      << " reason=" << decision.at("reason").get<std::string>() << '\n';
-                            // ------ Resume through a user follow-up; system must remain first. ------
-                            manager.addHistory("user",
-                                               "You announced an action, then ended your reply without taking it. "
-                                               "Stop repeating the plan. Take the next concrete step on the original "
-                                               "user task by calling the appropriate tool now. "
-                                               "Inspect existing tool results first; do not repeat completed actions. "
-                                               "Do not bypass permissions or confirmations. If blocked or information "
-                                               "is missing, explain the limitation instead of promising execution.\n\n"
-                                               "Previous response:\n" +
-                                                   response.response);
-                            continue;
-                        }
-                        // ------ BEGIN expose the verifier's negative decision ------
-                        std::cerr << "[RECOVERY] no pending tool call reason="
-                                  << decision.at("reason").get<std::string>() << '\n';
-                        // ------ END expose the verifier's negative decision ------
-                    }
-                }
-                catch (const Llama::Cancelled &)
-                {
-                    throw;
-                }
-                catch (const std::exception &e)
-                {
-                    std::cerr << "[RECOVERY] verification error: " << e.what() << '\n';
-                }
-            }
-            else if (recoveries >= ResponseRecovery::maxRecoveries)
-                std::cerr << "[RECOVERY] retry limit reached\n";
             break;
         }
         if (!toolsAllowed)
@@ -543,6 +492,8 @@ std::string Orquestrador::run(
                     }
                 }
 
+                if (progress)
+                    progress({id, name, r.success ? "OK" : "ERRO", {}, {}, true, r.output, r.error});
                 if (onTool)
                     onTool(name, r);
             };
@@ -556,6 +507,8 @@ std::string Orquestrador::run(
                 regularCalls.push_back(call);
                 continue;
             }
+            if (progress)
+                progress({call.at("id").get<std::string>(), "compressContext", "Executando"});
             ToolResult result;
             const auto &raw = call.at("function").at("arguments");
             const auto args = raw.is_string() ? nlohmann::json::parse(raw.get<std::string>(), nullptr, false) : raw;
@@ -591,7 +544,11 @@ std::string Orquestrador::run(
         if (std::any_of(regularCalls.begin(), regularCalls.end(), [](const auto &call)
                         { return call.at("function").at("name") == "modelTransfer"; }))
             manager.checkpoint();
-        taskManager.toolCalling(regularCalls, onResult);
+        taskManager.toolCalling(regularCalls, onResult, [&](const std::string &name, const std::string &id)
+        {
+            if (progress)
+                progress({id, name, "Executando"});
+        });
 
         // Só a cópia para o modelo aguarda o lote. A interface já recebeu os resultados integrais.
         const auto historyBudget = ToolHistory::roundTokens(manager.contextUsagePercent());

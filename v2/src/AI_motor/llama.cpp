@@ -1,4 +1,5 @@
 #include "llama.h"
+#include "toolPreview.hpp"
 #include "src/logging/logger.h"
 #include <algorithm>
 #include <format>
@@ -58,7 +59,7 @@ namespace
 
 Llama::Llama() : client(Config::createHttpClient())
 {
-    client->set_read_timeout(600, 0);
+    client->set_read_timeout(1200, 0);
     client->set_write_timeout(60, 0);
 }
 
@@ -86,6 +87,52 @@ httplib::Result Llama::post(httplib::Client &transport, const Model &model, std:
     if (stopRequested())
         throw Cancelled{};
     return response;
+}
+
+std::size_t Llama::recentTextBytes(const std::string &text, std::size_t tokenLimit)
+{
+    // Para conversas curtas ou servidores sem /tokenize, um byte por token
+    // dá uma janela conservadora sem solicitar uma geração ao modelo.
+    if (text.size() <= tokenLimit)
+        return text.size();
+
+    try
+    {
+        auto tokenizer = Config::createHttpClient();
+        tokenizer->set_connection_timeout(2, 0);
+        tokenizer->set_read_timeout(2, 0);
+        const json body = {{"content", text}, {"with_pieces", true}, {"add_special", false}};
+        const auto reply = tokenizer->Post("/tokenize", body.dump(), "application/json");
+        if (reply && reply->status == 200)
+        {
+            const auto result = json::parse(reply->body);
+            const auto &tokens = result.at("tokens");
+            if (tokens.is_array() && !tokens.empty())
+            {
+                std::size_t bytes = 0;
+                std::size_t retained = 0;
+                for (std::size_t i = tokens.size(); i > 0; --i)
+                {
+                    const auto &piece = tokens.at(i - 1).at("piece");
+                    if (piece.is_string())
+                        bytes += piece.get_ref<const std::string &>().size();
+                    else if (piece.is_array())
+                        bytes += piece.size();
+                    else
+                        return tokenLimit;
+                    if (tokens.size() - i < tokenLimit)
+                        retained = bytes;
+                }
+                if (bytes == text.size())
+                    return retained;
+            }
+        }
+    }
+    catch (const std::exception &)
+    {
+        // A reabertura também funciona com servidores compatíveis apenas com chat.
+    }
+    return tokenLimit;
 }
 
 Llama::json Llama::generate(const Model &model, const std::string &prompt, std::string_view thinking)
@@ -209,7 +256,8 @@ ChatResult Llama::chatStream(
     std::string_view thinking,
     const json &tools,
     int reasoningBudget,
-    std::string_view contextWarning)
+    std::string_view contextWarning,
+    ToolProgress progress)
 try
 {
     Log::write("LLAMA.CPP", "Iniciando requisição | modelo=" + model.name +
@@ -236,6 +284,7 @@ try
         std::string buffer, rawHead, current, finish;
         bool done = false;
         std::map<int, json> calls;
+        std::map<int, ToolPreview> previews;
         auto processLine = [&](std::string line)
         {
             if (!line.empty() && line.back() == '\r')
@@ -323,6 +372,19 @@ try
                         for (const char *key : {"name", "arguments"})
                             if (fn.contains(key) && fn[key].is_string())
                                 call["function"][key].get_ref<std::string &>() += fn[key].get<std::string>();
+                    }
+
+                    if (progress)
+                    {
+                        const auto &function = call["function"];
+                        ToolUpdate update{call["id"].get<std::string>(), function["name"].get<std::string>(), "Gerando"};
+                        if (update.id.empty() || update.name.empty())
+                            continue;
+                        auto [preview, first] = previews.try_emplace(index);
+                        preview->second.append(function["arguments"].get_ref<const std::string &>(), update);
+                        if (first || !update.chunk.empty() || !update.path.empty() ||
+                            (part.contains("function") && part["function"].contains("name")))
+                            progress(update);
                     }
                 }
             }

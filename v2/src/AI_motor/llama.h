@@ -15,6 +15,7 @@
 #include "src/configs/models/models.h"
 #include "src/configs/http/httplibconfig.h"
 #include "src/chat/chatRequest.hpp"
+#include "src/chat/toolUpdate.hpp"
 
 // Retorna texto e um array de chamadas de funcoes
 struct ChatResult
@@ -71,6 +72,9 @@ public:
     // Extrai conteúdo textual do formato nativo, tratando campos ausentes ou nulos.
     static std::string content(const json &response);
     static json userMessage(const Request &request);
+    static std::size_t recentTextBytes(const std::string &text, std::size_t tokenLimit);
+
+    using ToolProgress = std::function<void(const ToolUpdate &)>;
 
     ChatResult chatStream(
         const Model &model,
@@ -80,7 +84,8 @@ public:
         std::string_view thinking = "off",
         const json &tools = json::array(),
         int reasoningBudget = -1,
-        std::string_view contextWarning = {});
+        std::string_view contextWarning = {},
+        ToolProgress progress = {});
 
 private:
     httplib::Result post(httplib::Client &transport, const Model &model, std::string body,

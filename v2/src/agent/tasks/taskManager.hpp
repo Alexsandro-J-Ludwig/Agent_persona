@@ -37,7 +37,8 @@ public:
     explicit TaskManager(InternalTools &tools) : tools(tools) {}
 
     void toolCalling(const nlohmann::json &toolCalls,
-                     const OnToolResult &onResult);
+                     const OnToolResult &onResult,
+                     const std::function<void(const std::string &, const std::string &)> &onStart = {});
 
 private:
     InternalTools &tools;

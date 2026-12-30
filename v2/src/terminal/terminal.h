@@ -19,10 +19,18 @@
 #include <cstddef>
 #include <stop_token>
 
+#include "src/chat/toolUpdate.hpp"
 #include "src/markdown/markdownRenderer.h"
 #include "src/markdown/markdownFtxui.h"
 
 using MessageId = std::uint64_t;
+
+struct ToolEntry
+{
+    std::string id, name, status, path, preview;
+    MarkdownRenderer result;
+    bool finished = false;
+};
 
 struct ChatMessage
 {
@@ -32,6 +40,7 @@ struct ChatMessage
     std::string label;
 
     MarkdownRenderer markdown;
+    std::vector<ToolEntry> tools;
     bool finished = false;
 };
 
@@ -52,11 +61,7 @@ public:
     void appendChunk(MessageId id, const std::string &chunk);
     void finishMessage(MessageId id);
 
-    void appendToolResult(
-        const std::string &name,
-        bool success,
-        const std::string &output,
-        const std::string &error);
+    void updateTool(const ToolUpdate &update);
 
     void finishToolGroup();
 
@@ -106,7 +111,6 @@ private:
     std::string statusMessage;
     MessageId nextId = 0;
     std::optional<MessageId> toolGroupMessage;
-    std::size_t toolCount = 0;
 
     // ---- Estado atômico (lido pela UI, escrito por outras threads) ----
     std::atomic<bool> isGenerating{false};

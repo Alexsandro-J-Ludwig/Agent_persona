@@ -48,6 +48,7 @@ private:
     std::size_t usedTokens() const;
     //void pruneTools();
     std::string activeModel;
+    std::string lastRuntimeState;
     std::size_t capacity = 0;
     std::size_t configuredCapacity = 0;
     std::size_t schemaBytes = 0;
