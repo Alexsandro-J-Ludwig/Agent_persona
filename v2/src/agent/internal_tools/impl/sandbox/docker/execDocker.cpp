@@ -147,7 +147,6 @@ namespace AgentSandboxDocker
 
 ToolResult InternalTools::execDocker(const std::string &arguments)
 {
-    return {false, "", "Ferramenta desabilitada"};
     std::string command;
     int timeout_sec = 120;
 
