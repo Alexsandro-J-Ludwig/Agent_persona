@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -16,31 +17,47 @@
 
 namespace ToolHistory
 {
-    inline std::size_t roundTokens(std::size_t usage)
+    inline std::size_t roundTokens(std::size_t usage, bool coder = false)
     {
         if (usage >= Config::urgentAt) return 2048;
         if (usage >= Config::requireAt) return 3072;
         if (usage >= Config::warnAt) return 4096;
-        return 8192;
+        return coder ? 16384 : 8192;
     }
+
+    inline constexpr std::size_t minReadTokens = 128;
+    inline constexpr std::size_t maxReadTokens = 4096;
 
     inline std::size_t tokenBudget(std::string_view name)
     {
         if (name == "execDocker" || name == "searchFiles") return 2000;
-        if (name == "readFile") return 4096;
+        if (name == "readFile") return maxReadTokens;
         if (name == "editFile") return 2048;
         if (name == "listDirectory") return 1000;
         return 0;
+    }
+
+    // Zero indica um pedido inválido. A ausência do campo mantém o limite anterior.
+    inline std::size_t readFileTokens(const nlohmann::json &args)
+    {
+        if (!args.contains("max_tokens")) return maxReadTokens;
+        const auto &value = args["max_tokens"];
+        if (!value.is_number_integer()) return 0;
+        const auto tokens = value.get<std::uint64_t>();
+        return tokens >= minReadTokens && tokens <= maxReadTokens ? tokens : 0;
     }
 
     struct Entry
     {
         std::string name, id, output, failure;
         std::size_t allocated = 0;
+        std::size_t maxTokens = 0;
 
         std::size_t requested() const
         {
-            const auto tokens = tokenBudget(name);
+            auto tokens = tokenBudget(name);
+            if (name == "readFile" && maxTokens)
+                tokens = std::min(tokens, maxTokens);
             const auto bytes = output.size() + failure.size();
             return tokens ? std::min(bytes, tokens * 7 / 2) : bytes;
         }

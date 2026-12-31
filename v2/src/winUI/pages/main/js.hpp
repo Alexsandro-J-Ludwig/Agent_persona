@@ -113,23 +113,24 @@ inline constexpr const char *js = R"Javascript(
     }
 
     function scheduleMarkdown(message) {
-        if (message.timer !== undefined)
+        if (message.entry?.open === false || message.timer !== undefined)
             return;
 
         message.timer = setTimeout(async () => {
             message.timer = undefined;
+            if (message.entry?.open === false) return;
             const source = message.source;
             const version = (message.requestedVersion ?? 0) + 1;
             message.requestedVersion = version;
             try {
                 const tree = await window.parseChatMarkdown(source);
-                if (version > (message.renderedVersion ?? 0)) {
+                if (message.entry?.open !== false && version > (message.renderedVersion ?? 0)) {
                     message.content.replaceChildren(markdownElement(tree));
                     message.renderedVersion = version;
                     scrollToEnd();
                 }
             } catch {
-                if (source === message.source)
+                if (message.entry?.open !== false && source === message.source)
                     message.content.textContent = source;
             }
         }, 80);
@@ -152,13 +153,14 @@ inline constexpr const char *js = R"Javascript(
 
         entry.className = role === 'User' ? 'message user' : 'message other';
         entry.classList.toggle('streaming', streaming);
-        if (collapsible)
+        if (role === 'Research')
             entry.open = true;
 
         label.className = 'message-label';
         label.textContent = labels[role] ?? role;
         content.className = 'message-text';
-        content.textContent = text;
+        if (role !== 'Thinking')
+            content.textContent = text;
         if (role !== 'User' && role !== 'IA') {
             entry.append(label, content);
         } else {
@@ -187,6 +189,12 @@ inline constexpr const char *js = R"Javascript(
             }
         }
         const message = { entry, content, source: text };
+        if (collapsible) {
+            entry.addEventListener('toggle', () => {
+                if (entry.open && message.source)
+                    scheduleMarkdown(message);
+            });
+        }
         messages.set(id, message);
         appendToChat(entry);
         if (text)
@@ -218,8 +226,13 @@ inline constexpr const char *js = R"Javascript(
             label.className = 'message-label';
             label.textContent = 'Ferramentas';
             entry.appendChild(label);
-            entry.open = true;
-            toolGroup = { entry, label, tools: new Map() };
+            const tools = new Map();
+            entry.addEventListener('toggle', () => {
+                if (!entry.open) return;
+                for (const tool of tools.values())
+                    if (tool.source && !tool.renderedVersion) scheduleMarkdown(tool);
+            });
+            toolGroup = { entry, label, tools };
             appendToChat(entry);
         }
 
@@ -234,7 +247,7 @@ inline constexpr const char *js = R"Javascript(
             preview.style.whiteSpace = 'pre-wrap';
             result.append(title, file, preview, content);
             toolGroup.entry.appendChild(result);
-            tool = { title, file, preview, content };
+            tool = { entry: toolGroup.entry, title, file, preview, content };
             toolGroup.tools.set(id, tool);
             toolGroup.label.textContent = 'Ferramentas (' + toolGroup.tools.size + ')';
         }
@@ -249,15 +262,14 @@ inline constexpr const char *js = R"Javascript(
             scrollToEnd();
             return;
         }
-        const { content } = tool;
         const success = status === 'OK';
-        content.textContent = [
+        tool.source = [
             output && 'Saída\n' + output,
             error && (success ? 'Aviso\n' : 'Erro\n') + error,
             success && !output && 'Sem saída retornada.'
         ].filter(Boolean).join('\n\n');
-        if (content.textContent)
-            scheduleMarkdown({ content, source: content.textContent });
+        if (tool.source)
+            scheduleMarkdown(tool);
         scrollToEnd();
     }
 

@@ -82,7 +82,8 @@ namespace AgentSandboxDocker
                 << "HOST_GID=1000 ";
 #endif
             cmd << "AGENT_WORKSPACE_DIR=" << shell_quote(ws_path.string()) << " "
-                << "docker compose -f " << shell_quote(compose_file.string()) << " "
+                << "docker compose --env-file " << shell_quote((compose_file.parent_path() / "docker.env").string()) << " "
+                   << "-f " << shell_quote(compose_file.string()) << " "
                 << "down --remove-orphans 2>&1";
 
             FILE *pipe = ::popen(cmd.str().c_str(), "r");

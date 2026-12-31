@@ -23,7 +23,8 @@ MessageId TerminalDisplay::addMessage(
         ChatMessage entry;
         entry.id = id;
         entry.role = role;
-        entry.message = message;
+        if (role != "Thinking")
+            entry.message = message;
         entry.label = std::move(label);
 
         entry.markdown.append(message);
@@ -64,7 +65,8 @@ void TerminalDisplay::appendChunk(
         if (it == messages.end() || it->finished)
             return;
 
-        it->message += chunk;
+        if (it->role != "Thinking")
+            it->message += chunk;
         it->markdown.append(chunk);
     }
 
@@ -187,13 +189,13 @@ void TerminalDisplay::attachMessage(const Component &messageList, MessageId id)
         {
             auto body = Renderer([this, id]
                                  { return renderMessage(id, true, false) | color(Color::RGB(170, 170, 190)); });
-            messageList->Add(Collapsible("Think", body));
+            messageList->Add(Collapsible("Think", body, false));
             return;
         }
 
         if (isTools)
         {
-            auto expanded = std::make_shared<bool>(true);
+            auto expanded = std::make_shared<bool>(false);
             CheckboxOption option;
             option.transform = [this, id, expanded](EntryState state)
             {

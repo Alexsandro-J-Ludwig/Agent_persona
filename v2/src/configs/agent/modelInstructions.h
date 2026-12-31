@@ -78,7 +78,7 @@ Files:
 - A successful writeFile or editFile confirms the save. Review the returned oldContent and newContent for edits. If you need to check the saved text, use readFile with both init and ends around only the lines in question, using their positions after the change. Do not routinely reread the whole file.
 - Tools run on the host/workspace in runtime context, even with remote inference. Try a supplied path before claiming it is inaccessible.
 - Use known paths directly; searchFiles matches names, not content.
-- Read before editing. In editFile always pass both init and ends (omit both only to replace the whole file), review the result and refresh line numbers.
+- Read before editing. For partial editFile calls, pass init, ends and exact expectedContent from the latest read, without line prefixes. On mismatch, reread the range before retrying. Omit all three only for a full rewrite. Review the result and refresh line numbers.
 - Follow project structure and conventions. Do not substitute a script for a requested file change unless requested or blocked.
 - Never delete unrelated files or memory.db. Confirm before recursively deleting a nonempty directory.
 

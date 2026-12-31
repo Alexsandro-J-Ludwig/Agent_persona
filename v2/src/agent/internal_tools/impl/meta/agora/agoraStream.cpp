@@ -1,4 +1,5 @@
 #include "agoraStream.hpp"
+#include "src/agent/orchestrator/coderBudget.h"
 #include "agoraTerminal.hpp"
 
 std::string gerarFalaAgora(Llama &llama, const Model &model,
@@ -28,7 +29,7 @@ std::string gerarFalaAgora(Llama &llama, const Model &model,
             model, {{{"role", "user"}, {"content", prompt}}},
             [&](const std::string &texto) { publicar(Etapa::Resposta, texto); },
             [&](const std::string &texto) { publicar(Etapa::Raciocinio, texto); },
-            thinking);
+            thinking, Llama::ordered_json::array(), CoderBudget{}.tokens(thinking, false, model.role));
         if (etapa != Etapa::Nenhuma)
             AgoraTerminal::terminarFala();
         return resultado.response;

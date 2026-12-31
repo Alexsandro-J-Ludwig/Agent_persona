@@ -47,6 +47,7 @@ public:
     bool stopRequested() const { return stopToken.stop_requested(); }
 
     using json = nlohmann::json;
+    using ordered_json = nlohmann::ordered_json;
     using StreamCallback =
         std::function<void(const std::string &)>;
 
@@ -82,7 +83,7 @@ public:
         StreamCallback callback,
         ThinkCallback thinkCallback,
         std::string_view thinking = "off",
-        const json &tools = json::array(),
+        const ordered_json &tools = ordered_json::array(),
         int reasoningBudget = -1,
         std::string_view contextWarning = {},
         ToolProgress progress = {});

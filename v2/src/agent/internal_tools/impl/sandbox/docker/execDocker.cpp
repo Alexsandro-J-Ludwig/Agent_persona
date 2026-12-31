@@ -95,8 +95,17 @@ namespace AgentSandboxDocker
                 << "env HOST_UID=1000 "
                 << "HOST_GID=1000 "
 #endif
+                << "AGENT_WORKSPACE_DIR=" << shell_quote(ws_path.string()) << " "
+                << "docker compose --env-file " << shell_quote((compose_file.parent_path() / "docker.env").string()) << " "
+                << "-f " << shell_quote(compose_file.string()) << " "
+#ifndef _WIN32
+                << "exec -T -u " << ::getuid() << ":" << ::getgid() << " -w /workspace "
+#else
+                << "exec -T -u 1000:1000 -w /workspace "
+#endif
                 << "sandbox timeout -k 5 " << safe_timeout << " "
-                << "bash -c " << shell_quote(command) << " 2>&1";
+                << "bash -c " << shell_quote(
+                    "if [ \"$SANDBOX_TERMINAL\" != 1 ]; then echo 'Terminal desabilitado em docker.env' >&2; exit 126; fi\n" + command) << " 2>&1";
 
             FILE *pipe = ::popen(cmd.str().c_str(), "r");
             if (!pipe)

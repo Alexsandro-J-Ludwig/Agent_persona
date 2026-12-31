@@ -55,6 +55,9 @@ class ToolPreview
             return;
         }
 
+        if (update.name == "editFile" && key == "expectedContent")
+            return;
+
         const bool emptyEdit = !startedValue && update.name == "editFile" && key == "newContent" && text.empty();
         if (!startedValue)
         {

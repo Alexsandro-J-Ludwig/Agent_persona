@@ -55,7 +55,7 @@ using json = nlohmann::json;
 class InternalTools
 {
 public:
-    json getSchema() const;
+    nlohmann::ordered_json getSchema() const;
     bool isToolActive(std::string_view tool) const;
 
     std::future<ToolResult> execute(

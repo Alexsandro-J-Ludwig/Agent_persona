@@ -2,6 +2,7 @@
 #define TASKMANAGER_H
 
 #include "src/agent/internal_tools/internalTools.h"
+#include "src/agent/orchestrator/toolHistoryOutput.h"
 
 enum class TaskStatus
 {
@@ -38,7 +39,8 @@ public:
 
     void toolCalling(const nlohmann::json &toolCalls,
                      const OnToolResult &onResult,
-                     const std::function<void(const std::string &, const std::string &)> &onStart = {});
+                     const std::function<void(const std::string &, const std::string &)> &onStart = {},
+                     std::size_t historyBudget = ToolHistory::roundTokens(0));
 
 private:
     InternalTools &tools;

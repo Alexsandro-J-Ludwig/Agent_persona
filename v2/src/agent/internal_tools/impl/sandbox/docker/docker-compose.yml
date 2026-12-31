@@ -3,6 +3,24 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        SANDBOX_PYTHON: ${SANDBOX_PYTHON:-0}
+        SANDBOX_JAVASCRIPT: ${SANDBOX_JAVASCRIPT:-0}
+        SANDBOX_TYPESCRIPT: ${SANDBOX_TYPESCRIPT:-0}
+        SANDBOX_JAVA: ${SANDBOX_JAVA:-0}
+        SANDBOX_CPP: ${SANDBOX_CPP:-0}
+        SANDBOX_RUST: ${SANDBOX_RUST:-0}
+        SANDBOX_GO: ${SANDBOX_GO:-0}
+        SANDBOX_MAVEN: ${SANDBOX_MAVEN:-0}
+        SANDBOX_CSHARP: ${SANDBOX_CSHARP:-0}
+        SANDBOX_PLAYWRIGHT: ${SANDBOX_PLAYWRIGHT:-0}
+        SANDBOX_NETWORK: ${SANDBOX_NETWORK:-none}
+        SANDBOX_EXTRA_APT: ${SANDBOX_EXTRA_APT:-}
+        SANDBOX_EXTRA_NPM: ${SANDBOX_EXTRA_NPM:-}
+    network_mode: "${SANDBOX_NETWORK:-none}"
+    environment:
+      SANDBOX_TERMINAL: "${SANDBOX_TERMINAL:-0}"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     container_name: incube_agent_sandbox
     init: true
     stdin_open: true

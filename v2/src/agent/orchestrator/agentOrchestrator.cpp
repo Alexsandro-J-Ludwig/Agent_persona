@@ -306,9 +306,9 @@ std::string Orquestrador::run(
 
         // A transferência pode mudar o limite entre duas chamadas da mesma tarefa.
         checkStop();
-        nlohmann::json activeTools =
-            toolsAllowed ? tools.getSchema() : nlohmann::json::array();
-        ToolSchemas::constrainEditFile(activeTools, model.name);
+        Llama::ordered_json activeTools =
+            toolsAllowed ? tools.getSchema() : Llama::ordered_json::array();
+        ToolSchemas::constrainEditFile(activeTools, model.role);
         manager.prepareContext(model, activeTools);
 
         speech.resume();
@@ -334,8 +334,8 @@ std::string Orquestrador::run(
                 thinkChunk(chunk);
         };
 
-        const bool adaptive = role == ModelRole::Coder && thinking == "high";
-        const int budget = toolsAllowed ? coderBudget.tokens() : CoderBudget::planning;
+        const int budget = coderBudget.tokens(thinking, toolsAllowed, role);
+        const bool adaptive = budget >= 0;
         const auto stream = [&](std::string_view effort, int reasoningBudget)
         {
             try
@@ -354,7 +354,7 @@ std::string Orquestrador::run(
                 throw;
             }
         };
-        response = stream(thinking, adaptive ? budget : -1);
+        response = stream(thinking, budget);
 
         if (audio)
         {
@@ -416,12 +416,21 @@ std::string Orquestrador::run(
         historyResults.reserve(response.toolCalls.size());
         const auto onResult = [&](const std::string &name, const std::string &id, const ToolResult &r)
             {
+                auto &entry = historyResults.emplace_back(ToolHistory::Entry{
+                    name, id, r.output, r.success ? "" : "Tool execution failed: " + r.error + "\n"});
+
                 if (r.success)
                 {
                     ++toolSuccesses;
                     const auto &calls = response.toolCalls;
                     const auto call = std::find_if(calls.begin(), calls.end(), [&](const auto &entry)
                                                    { return entry.value("id", std::string{}) == id; });
+                    if (name == "readFile" && call != calls.end())
+                    {
+                        const auto &args = call->at("function").at("arguments");
+                        entry.maxTokens = ToolHistory::readFileTokens(
+                            args.is_string() ? nlohmann::json::parse(args.get_ref<const std::string &>(), nullptr, false) : args);
+                    }
                     if (completedActions.size() < 8 && call != calls.end() &&
                         (name == "writeFile" || name == "editFile" ||
                          name == "copyFile" || name == "deleteFile" || name == "makeDir"))
@@ -445,9 +454,6 @@ std::string Orquestrador::run(
                 executedTools.back()["results"].push_back({{"name", name},
                                                            {"success", r.success},
                                                            {"error", r.error.substr(0, 1000)}});
-
-                auto &entry = historyResults.emplace_back(ToolHistory::Entry{
-                    name, id, r.output, r.success ? "" : "Tool execution failed: " + r.error + "\n"});
 
                 constexpr std::string_view transferTag = "#TRANSFER# ";
 
@@ -544,14 +550,14 @@ std::string Orquestrador::run(
         if (std::any_of(regularCalls.begin(), regularCalls.end(), [](const auto &call)
                         { return call.at("function").at("name") == "modelTransfer"; }))
             manager.checkpoint();
+        const auto historyBudget = ToolHistory::roundTokens(manager.contextUsagePercent(), model.role == ModelRole::Coder);
         taskManager.toolCalling(regularCalls, onResult, [&](const std::string &name, const std::string &id)
         {
             if (progress)
                 progress({id, name, "Executando"});
-        });
+        }, historyBudget);
 
         // Só a cópia para o modelo aguarda o lote. A interface já recebeu os resultados integrais.
-        const auto historyBudget = ToolHistory::roundTokens(manager.contextUsagePercent());
         ToolHistory::allocate(historyResults, historyBudget);
         std::size_t requestedBytes = 0, sentBytes = 0;
         for (const auto &entry : historyResults)
@@ -563,7 +569,7 @@ std::string Orquestrador::run(
         }
         Log::write("HISTORY", std::format("ferramentas={} orcamento_tokens={} tokens_estimados_individuais={} tokens_estimados_enviados={}",
                                           historyResults.size(), historyBudget, (requestedBytes * 2 + 6) / 7, (sentBytes * 2 + 6) / 7));
-        if (adaptive && role == ModelRole::Coder)
+        if (adaptive && role == model.role && thinking != "off")
             coderBudget.afterTools(executedTools.back().at("results"));
         else
             coderBudget = CoderBudget{};

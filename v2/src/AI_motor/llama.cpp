@@ -254,7 +254,7 @@ ChatResult Llama::chatStream(
     StreamCallback callback,
     ThinkCallback thinkCallback,
     std::string_view thinking,
-    const json &tools,
+    const ordered_json &tools,
     int reasoningBudget,
     std::string_view contextWarning,
     ToolProgress progress)
@@ -278,8 +278,6 @@ try
             Log::write("LLAMA.CPP", std::format("reasoning_effort={} reasoning_budget_tokens={}", thinking, reasoningBudget));
         }
         result.promptTokens = result.completionTokens = 0;
-        if (!tools.empty())
-            body["tools"] = tools;
 
         std::string buffer, rawHead, current, finish;
         bool done = false;
@@ -405,7 +403,17 @@ try
             return true;
         };
 
-        auto response = post(*client, model, body.dump(-1, ' ', false, json::error_handler_t::replace), receiver);
+        auto payload = body.dump(-1, ' ', false, json::error_handler_t::replace);
+        if (!tools.empty())
+        {
+            // Preserva a ordem das propriedades do schema para a gramática do llama.cpp.
+            payload.back() = ',';
+            payload += "\"tools\":";
+            payload += tools.dump(-1, ' ', false, ordered_json::error_handler_t::replace);
+            payload += '}';
+        }
+
+        auto response = post(*client, model, std::move(payload), receiver);
 
         checkResponse(response, rawHead);
 

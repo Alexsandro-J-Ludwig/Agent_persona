@@ -69,9 +69,9 @@ bool InternalTools::isToolActive(std::string_view tool) const
     return false;
 }
 
-json InternalTools::getSchema() const
+nlohmann::ordered_json InternalTools::getSchema() const
 {
-    json schema = json::array();
+    nlohmann::ordered_json schema = nlohmann::ordered_json::array();
     if (Config::Properties::expose_all_tools)
     {
         for (const auto &tool : ToolSchemas::all())

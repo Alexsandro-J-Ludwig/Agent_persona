@@ -43,6 +43,19 @@ namespace
         return content;
     }
 
+    std::string normalizeLineEndings(std::string_view text)
+    {
+        std::string normalized;
+        normalized.reserve(text.size());
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n')
+                continue;
+            normalized += text[i];
+        }
+        return normalized;
+    }
+
     std::vector<std::string> splitLines(const std::string &content)
     {
         std::vector<std::string> linhas;
@@ -154,13 +167,23 @@ ToolResult InternalTools::editFile(const std::string &arguments)
     {
         const auto args = json::parse(arguments);
 
+        const auto lineArgument = [&](const char *key) -> std::string
+        {
+            if (!args.contains(key))
+                return "ausente";
+            return args[key].is_number_integer() ? args[key].dump() : "inválido";
+        };
+        Log::write("EDIT", std::format("filePath={} init={} ends={}",
+            args.contains("filePath") && args["filePath"].is_string() ? args["filePath"].dump() : "inválido",
+            lineArgument("init"), lineArgument("ends")));
+
         for (const char *key : {"filePath", "newContent"})
             if (!args.contains(key))
                 return {false, "", std::string("Falta o argumento obrigatório: ") + key};
 
         // Um nome de parâmetro incorreto não pode virar substituição integral.
         for (const auto &[key, value] : args.items())
-            if (key != "filePath" && key != "newContent" && key != "init" && key != "ends")
+            if (key != "filePath" && key != "newContent" && key != "init" && key != "ends" && key != "expectedContent")
                 return {false, "", "Parâmetro desconhecido em editFile: " + key};
 
         const std::string fileName = args["filePath"].get<std::string>();
@@ -175,6 +198,10 @@ ToolResult InternalTools::editFile(const std::string &arguments)
                 : "editFile: falta init. Informe a primeira linha (a partir de 1) junto com ends."};
 
         const bool wholeFile = !args.contains("init");
+        if (wholeFile && args.contains("expectedContent"))
+            return {false, "", "expectedContent exige init e ends."};
+        if (!wholeFile && (!args.contains("expectedContent") || !args["expectedContent"].is_string()))
+            return {false, "", "Informe expectedContent com o texto original do intervalo, sem numeração."};
         if (!wholeFile && (!args["init"].is_number_integer() || !args["ends"].is_number_integer()))
             return {false, "", "init e ends devem ser inteiros"};
 
@@ -237,15 +264,14 @@ ToolResult InternalTools::editFile(const std::string &arguments)
 
             // Só normaliza as linhas substituídas. O restante permanece byte a byte.
             const auto selected = content.substr(begin, end - begin);
-            previous.reserve(selected.size());
-            for (size_t i = 0; i < selected.size(); ++i)
-            {
-                if (selected[i] == '\r' && i + 1 < selected.size() && selected[i + 1] == '\n')
-                    continue;
-                previous += selected[i];
-            }
+            previous = normalizeLineEndings(selected);
             if (previous.ends_with('\n'))
                 previous.pop_back();
+
+            // A leitura pode ter ocorrido antes de outra edição deslocar as linhas.
+            if (previous != normalizeLineEndings(args["expectedContent"].get_ref<const std::string &>()))
+                return {false, "", "Trecho divergente. Arquivo intacto. Releia com readFile e confira init, ends e expectedContent."};
+
             const auto newline = detectNewline(selected.find('\n') == std::string::npos ? content : selected);
             const auto replacement = joinLines(splitLines(newContent), newline, selected.ends_with('\n'));
             updated = content.substr(0, begin) + replacement + content.substr(end);

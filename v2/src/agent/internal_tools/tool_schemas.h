@@ -11,7 +11,7 @@
 
 namespace ToolSchemas
 {
-    using json = nlohmann::json;
+    using json = nlohmann::ordered_json;
 
     struct ToolGroup
     {
@@ -111,11 +111,14 @@ namespace ToolSchemas
         json ends = prop("integer", "Inclusive last line, at least init. Defaults to EOF.");
         ends["minimum"] = 1;
         return makeTool("readFile",
-                        "Read a supported text file. Omit both bounds for the whole file. Returns size_bytes, total_lines and numbered lines. "
-                        "Line prefixes are metadata. Binary files are rejected.",
+                        "Read a supported text file. Omit both bounds for the whole file. Returns total_lines and numbered lines. "
+                        "Line prefixes are metadata. Binary files are rejected. Use at most 4 readFile calls per round. "
+                        "Choose max_tokens to fit the needed lines within the shared round budget. If truncated, request a narrower range. "
+                        "READ_LIMIT means the file was not read. Request only the needed ranges in the next round.",
                         {{"filePath", nonempty("Absolute or workspace-relative path with extension.")},
                          {"init", init},
-                         {"ends", ends}},
+                         {"ends", ends},
+                         {"max_tokens", integer("Estimated token ceiling for this result in model history. Defaults to 4096. The shared budget can reduce it further.", 128, 4096, 4096)}},
                         {"filePath"});
     }
 
@@ -173,23 +176,24 @@ namespace ToolSchemas
         json ends = prop("integer", "Last line to replace, inclusive, at least init. 0 means EOF. Requires init.");
         ends["minimum"] = 0;
         auto tool = makeTool("editFile",
-                        "Read first. For a partial edit always send filePath, init, ends, newContent. "
-                        R"(Example for line 12: {"filePath":"src/a.cpp","init":12,"ends":12,"newContent":"return 0;"}.)"
+                        "Read first. For a partial edit send filePath, init, ends, expectedContent, newContent. "
+                        R"(Example for line 12: {"filePath":"src/a.cpp","init":12,"ends":12,"expectedContent":"return 1;","newContent":"return 0;"}.)"
                         " Both lines are inclusive. Use ends=0 only to replace through EOF. "
-                        "Only for a full rewrite, send filePath and the entire newContent without either bound. "
+                        "The selected text must match expectedContent before saving. On mismatch reread the range. For a full rewrite send only filePath and newContent. "
                         "Review oldContent and newContent after saving. Editing does not compile or validate the file. "
                         "Use execDocker for builds and tests. File limit: 25 MiB.",
                         {{"filePath", workspaceFile()}, {"init", init}, {"ends", ends},
+                         {"expectedContent", prop("string", "Exact original lines from readFile, in order, without the header or line numbers. Preserve indentation and blank lines. Join with LF, without an extra final newline.")},
                          {"newContent", prop("string", "Replacement text up to 200000 bytes. Empty deletes the selection.")}},
                         {"filePath", "newContent"});
-        tool["function"]["parameters"]["dependentRequired"] = {{"init", {"ends"}}, {"ends", {"init"}}};
+        tool["function"]["parameters"]["dependentRequired"] = {{"init", {"ends", "expectedContent"}}, {"ends", {"init", "expectedContent"}}, {"expectedContent", {"init", "ends"}}};
         return tool;
     }
 
-    inline void constrainEditFile(json &tools, std::string_view model)
+    inline void constrainEditFile(json &tools, ModelRole role)
     {
-        // A gramática com união de objetos é usada nos papéis Coder e Think.
-        if (model != getModel(ModelRole::Coder).name && model != getModel(ModelRole::Think).name)
+        // A gramática distingue substituição integral e edição parcial nos três papéis de chat.
+        if (role != ModelRole::Agent && role != ModelRole::Coder && role != ModelRole::Think)
             return;
 
         for (auto &tool : tools)
@@ -199,7 +203,7 @@ namespace ToolSchemas
                 continue;
 
             // O llama.cpp ignora oneOf ao lado de properties. A referência mantém
-            // os campos visíveis no template e allOf gera filePath, init, ends, newContent.
+            // os campos visíveis no template e allOf exige os cinco campos da edição parcial.
             auto &params = fn.at("parameters");
             const auto fields = [](const std::string &a, const std::string &b) -> json
             {
@@ -209,8 +213,11 @@ namespace ToolSchemas
             };
             auto whole = fields("filePath", "newContent");
             whole["additionalProperties"] = false;
-            json range = {{"type", "object"}, {"maxProperties", 4},
-                          {"allOf", {fields("filePath", "init"), fields("ends", "newContent")}}};
+            auto replacement = fields("ends", "expectedContent");
+            replacement["required"].push_back("newContent");
+            replacement["properties"]["newContent"] = {{"$ref", "#/properties/newContent"}};
+            json range = {{"type", "object"}, {"maxProperties", 5},
+                          {"allOf", {fields("filePath", "init"), replacement}}};
             params["$defs"]["edit"]["oneOf"] = {range, whole};
             params["$ref"] = "#/$defs/edit";
             return;

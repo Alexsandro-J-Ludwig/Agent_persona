@@ -18,7 +18,7 @@ const std::vector<Model> MODEL_LIST = {
         "nemochonk-95b",
         ModelRole::Coder,
         ModelBackend::LlmServer,
-        524188,
+        524288,
         131072,
         {"off", "low", "high", "max"},
         0,

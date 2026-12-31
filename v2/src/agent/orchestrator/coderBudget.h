@@ -3,46 +3,88 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <string_view>
 #include <json.hpp>
+#include "src/configs/models/models.h"
 
-// Orçamento da próxima rodada do Coder em high. Reinicia a cada solicitação.
+// O Coder em High é a referência para os demais papéis e níveis de raciocínio.
 class CoderBudget
 {
 public:
-    static constexpr int planning = 4096;
+    int tokens(std::string_view thinking, bool toolsAllowed, ModelRole role = ModelRole::Coder) const
+    {
+        if (role != ModelRole::Agent && role != ModelRole::Coder && role != ModelRole::Think)
+            return -1;
 
-    int tokens() const { return next; }
+        int base = toolsAllowed ? next : planning;
+        if (role == ModelRole::Agent)
+            base /= 4;
+
+        if (thinking == "low") return std::max(128, base / 4);
+        if (thinking == "medium") return base / 2;
+        if (thinking == "high") return base;
+        if (thinking == "max") return base * 2;
+        return -1;
+    }
 
     void afterTools(const nlohmann::json &results)
     {
         // Várias chamadas da mesma ferramenta no lote contam como uma tentativa.
         std::map<std::string, bool> failed;
+        std::size_t fileCalls = 0;
         for (const auto &result : results)
-            failed[result.at("name").get<std::string>()] |= !result.at("success").get<bool>();
+        {
+            const auto name = result.at("name").get<std::string>();
+            // Leituras adiadas pelo limite do lote não são falhas da ferramenta.
+            if (name == "readFile" && result.value("error", std::string{}).starts_with("READ_LIMIT:"))
+                continue;
+            failed[name] |= !result.at("success").get<bool>();
+            if (name == "readFile" || name == "readPDF" || name == "writeFile" || name == "editFile")
+                ++fileCalls;
+        }
 
-        next = 256;
+        next = 0;
         for (const auto &[name, error] : failed)
         {
+            const int base = afterTool(name);
             if (error)
             {
                 auto &count = failures[name];
                 count = std::min(count + 1, 4);
-                next = std::max(next, 1024 << (count - 1));
+                next = std::max(next, std::min(8192, base << (count - 1)));
                 continue;
             }
 
             // Ler um arquivo entre dois testes não apaga a sequência de falhas do teste.
             failures.erase(name);
-            if (name == "editFile" || name == "writeFile")
-                next = std::max(next, 2048);
-            else if (name == "readFile" || name == "readPDF")
-                next = std::max(next, 1024);
-            else if (name == "compressContext" || name == "modelTransfer")
-                next = std::max(next, planning);
+            next = std::max(next, base);
         }
+        // Cruzar vários arquivos exige mais análise, mas o lote continua com um único teto.
+        if (fileCalls >= 3) next = std::max(next, 8192);
+        if (failed.empty()) next = planning;
     }
 
 private:
+    static constexpr int planning = 4096;
+
+    static int afterTool(std::string_view name)
+    {
+        // A leitura pode preceder a escrita. A execução pode exigir diagnóstico.
+        if (name == "readFile" || name == "readPDF" || name == "editFile" ||
+            name == "writeFile" || name == "execDocker" || name == "checkSyntax" ||
+            name == "agora" || name == "compressContext" || name == "modelTransfer")
+            return planning;
+        if (name == "searchFiles" || name == "getUrls" || name == "getHTML" ||
+            name == "inspectUI" || name == "deleteFile" || name == "copyFile" ||
+            name == "searchFacts")
+            return 2048;
+        if (name == "listDirectory" || name == "listFacts" || name == "initDocker" ||
+            name == "closeDocker" || name == "calculator" || name == "listToolGroup" ||
+            name == "makeDir" || name == "rememberFact" || name == "forgetFact")
+            return 1024;
+        return 2048;
+    }
+
     int next = planning;
     std::map<std::string, int> failures;
 };

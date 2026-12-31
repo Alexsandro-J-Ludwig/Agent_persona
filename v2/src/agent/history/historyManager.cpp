@@ -453,7 +453,7 @@ void HistoryManager::pruneTools()
 }
 */
 
-void HistoryManager::prepareContext(const Model &model, const Llama::json &schemas)
+void HistoryManager::prepareContext(const Model &model, const Llama::ordered_json &schemas)
 {
     if (!model.num_ctx)
         throw std::runtime_error("O contexto do modelo de chat não está configurado.");
@@ -491,8 +491,17 @@ void HistoryManager::prepareContext(const Model &model, const Llama::json &schem
     warning.clear();
     if (level > warningLevel)
     {
-        warning = std::format("\n[Context {}%] Aviso informativo. Continue a tarefa normalmente. "
-                              "Nenhuma ação necessária. Compressão automática aos {}%.", usage(), Config::automaticAt);
+        if (level == Config::warnAt)
+            warning = std::format("\n[Context {}%] Aviso informativo. Continue a tarefa normalmente. "
+                                  "Nenhuma ação necessária. Compressão automática aos {}%.", usage(), Config::automaticAt);
+        else
+            warning = std::format("\n[Context {}%] {} Registre o progresso, os testes e as pendências. "
+                                  "Chame compressContext sozinha com {{}} e retome a tarefa do ponto registrado. "
+                                  "Compressão automática aos {}%.", usage(),
+                                  level == Config::urgentAt
+                                      ? "Comprima o contexto assim que concluir a operação em andamento."
+                                      : "É aconselhável comprimir o contexto ao concluir a etapa atual.",
+                                  Config::automaticAt);
         Log::write("HISTORY", std::format("aviso={}%", level));
         warningLevel = level;
     }

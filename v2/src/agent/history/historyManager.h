@@ -31,7 +31,7 @@ public:
                     const std::string &think = "",
                     const std::string &tool_call_id = "");
 
-    void prepareContext(const Model &model, const Llama::json &schemas);
+    void prepareContext(const Model &model, const Llama::ordered_json &schemas);
     std::string_view contextWarning() const { return warning; }
     std::size_t contextUsagePercent() const { return capacity ? usedTokens() * 100 / capacity : 0; }
     void recoverOverflow(const Model &model, std::size_t serverContext);

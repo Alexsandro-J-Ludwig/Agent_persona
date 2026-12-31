@@ -114,7 +114,8 @@ namespace AgentSandboxDocker
                    << "HOST_GID=1000 ";
 #endif
             up_cmd << "AGENT_WORKSPACE_DIR=" << shell_quote(ws_path.string()) << " "
-                   << "docker compose -f " << shell_quote(compose_file.string()) << " "
+                   << "docker compose --env-file " << shell_quote((compose_file.parent_path() / "docker.env").string()) << " "
+                   << "-f " << shell_quote(compose_file.string()) << " "
                    << "up -d --build --wait 2>&1";
 
             const auto [up_code, up_out] = run_cmd_capture(up_cmd.str());
